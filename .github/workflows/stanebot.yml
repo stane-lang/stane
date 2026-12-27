@@ -1,0 +1,44 @@
+name: Stanebot
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions: {}
+
+jobs:
+  assignment:
+    if: >-
+      github.run_attempt == '1' &&
+      !github.event.issue.pull_request &&
+      github.event.issue.state == 'open' &&
+      contains(github.event.issue.labels.*.name, 'good first issue') &&
+      github.event.comment.user.type == 'User' &&
+      (github.event.comment.body == '@stanebot claim' ||
+       github.event.comment.body == '@stanebot unclaim')
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: write
+    concurrency:
+      group: stanebot-issue-${{ github.event.issue.number }}
+      queue: max
+    steps:
+      # issue_comment runs at the default branch SHA. Never build a contributor's ref here.
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: .github
+      - name: Build Stanebot
+        run: rustc --edition=2021 .github/stanebot.rs -o "$RUNNER_TEMP/stanebot"
+      - name: Check current ownership and handle the comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ github.event.issue.number }}
+          COMMENT: ${{ github.event.comment.id }}
+          AUTHOR: ${{ github.event.comment.user.login }}
+          COMMAND: ${{ github.event.comment.body }}
+        run: '"$RUNNER_TEMP/stanebot"'

@@ -47,6 +47,8 @@ jobs:
         env:
           RUSTUP_TOOLCHAIN: ${{ matrix.rust }}
         run: |
+          rustc --edition=2021 --test .github/stanebot.rs -o "$RUNNER_TEMP/stanebot-tests"
+          "$RUNNER_TEMP/stanebot-tests"
           cargo test --locked --offline
           cargo run --quiet --locked --offline -- scenario examples/controls
           cargo run --quiet --locked --offline -- scenario tests/fixtures/applications/{invoices,repairs,releases}/main.stane

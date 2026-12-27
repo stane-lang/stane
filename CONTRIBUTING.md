@@ -2,6 +2,17 @@
 
 A good contribution starts with a decision someone can explain. You can help by describing a workflow, questioning a rule, testing a release or improving the language. You do not need to know Rust to contribute a scenario.
 
+## Claim a beginner issue
+
+Pick an [open good first issue](https://github.com/stane-lang/stane/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22). Check **Assignees** and look for an existing pull request before you start.
+
+1. Post `@stanebot claim` as a new comment on the issue, on a line by itself. Use the exact lower-case text with nothing else in the comment.
+2. Wait for your name under **Assignees**. Stanebot confirms the assignment in a reply. A 👍 means you already hold it. A 😕 means the request couldn't be applied. Ask in the issue if you're unsure.
+3. Work on your branch and include `Fixes #123` in your pull request description, replacing 123 with the issue number.
+4. If you need to step away, comment `@stanebot unclaim` to remove your own assignment. Close or unlink any unfinished pull request that still reserves the issue.
+
+Stanebot only handles new comments on open issues labelled `good first issue`. Edits and pull request comments are ignored. An open pull request linked to close the issue reserves it for its author. If more than one is linked, ask a maintainer for help. You can always ask a question without claiming anything.
+
 ## Start with a case
 
 Imagine a repairs agent asks for an inspection. A visit is already booked and the agent has approval. Should the queue get another entry? Read the [four existing scenarios](tests/fixtures/applications/repairs/main.stane) and the [rule](tests/fixtures/applications/repairs/guard.stane).
