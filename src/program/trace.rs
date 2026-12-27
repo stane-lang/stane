@@ -109,6 +109,10 @@ impl Program {
         }
         for (name, f) in &self.functions {
             if name.contains("::") { continue; }
+            if let Some(generic) = self.generic_functions.get(name) {
+                let _ = writeln!(report, "generic fn {name}<{}>", generic.params.join(", "));
+                continue;
+            }
             let args = f.params.iter().map(|(_, t)| t.label()).collect::<Vec<_>>().join(", ");
             let _ = writeln!(report, "pure {name}({args}) -> {}", f.output.label());
         }

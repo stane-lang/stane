@@ -41,13 +41,14 @@ type Map<T> = BTreeMap<String, T>;
 type Symbols = Map<Type>;
 type Values = Map<Value>;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Type {
     Text,
     Int,
     Domain(String),
     Bool,
     Enum(String),
+    AppliedEnum(String, Arc<[Type]>),
     Record(String),
     Applied(String, Arc<[Type]>),
     Parameter(usize),
@@ -113,7 +114,7 @@ impl Value {
             Self::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
             Self::Variant(name, variant) => out.push_str(&format!("{}.{variant}", short(name))),
             Self::Tagged(ty, label, payload) => {
-                if let Type::Enum(name) = ty {
+                if let Type::Enum(name) | Type::AppliedEnum(name, _) = ty {
                     out.push_str(short(name));
                     out.push('.');
                 }
@@ -177,7 +178,7 @@ enum Expr {
     Literal(Value),
     Local(String),
     Field(Box<Expr>, String),
-    Call(String, Vec<Expr>, usize),
+    Call(String, Vec<Expr>, usize, Vec<Type>),
     Builtin(String, Vec<Expr>, usize),
     Domain(String, Box<Expr>, usize),
     Tag(Type, String, Box<Expr>),
@@ -281,6 +282,9 @@ pub struct Program {
     sources: modules::Sources,
     parameters: Vec<String>,
     templates: Map<(usize, Map<Type>)>,
+    enum_arity: Map<usize>,
+    generic_functions: Map<generic::Signature>,
+    shape_checks: Option<generic::ShapeChecks>,
     types: Map<Map<Type>>,
     enums: Map<BTreeSet<String>>,
     payloads: Map<Map<Type>>,
@@ -302,7 +306,7 @@ impl Program {
 
     // Only declarations in the application itself are host entry points.
     fn entry(&self, name: &str) -> Option<&Function> {
-        if name.contains("::") { return None; }
+        if name.contains("::") || self.generic_functions.contains_key(name) { return None; }
         self.functions.get(name)
     }
 

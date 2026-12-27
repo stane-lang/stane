@@ -1,0 +1,31 @@
+stane "next"
+
+type Parcel { tracking: Text }
+type ReceiptNote<T> { item: T }
+enum Delay { LostReply, Unverified }
+enum Reply<T, E> { Received(ReceiptNote<T>), Deferred(E) }
+
+fn wrap<T>(item: T) -> ReceiptNote<T> {
+    return new ReceiptNote<T> { item: item }
+}
+
+fn received<T, E>(item: T) -> Reply<T, E> {
+    return Reply<T, E>.Received(wrap<T>(item))
+}
+
+fn tracking(reply: Reply<Parcel, Delay>) -> Option<Text> {
+    match reply {
+        Reply.Received(note) => { return Some(note.item.tracking) }
+        Reply.Deferred(reason) => { return None }
+    }
+}
+
+test "a confirmed reply supplies a tracking reference" {
+    let parcel = new Parcel { tracking: "P-021" }
+    assert tracking(received<Parcel, Delay>(parcel)) == Some("P-021")
+}
+
+test "a missing reply cannot supply a reference" {
+    let pending = Reply<Parcel, Delay>.Deferred(Delay.LostReply)
+    assert tracking(pending) == None
+}

@@ -55,7 +55,7 @@ impl Cursor<'_> {
         if p.types.contains_key(&name) || p.templates.contains_key(&name) {
             self.record_instance(p, name, depth)
         } else if p.enums.contains_key(&name) {
-            Ok(Type::Enum(name))
+            self.enum_instance(p, name, depth)
         } else if p.domains.contains_key(&name) {
             Ok(Type::Domain(name))
         } else {
@@ -119,7 +119,7 @@ impl Cursor<'_> {
     ) -> Check<Function> {
         let at = self.cur();
         let output = self.ty(p)?;
-        if !matches!(output, Type::Enum(_)) {
+        if !matches!(output, Type::Enum(_) | Type::AppliedEnum(..)) {
             return Err(error(at, "ST120", "a decision workflow must return an enum"));
         }
         let arg = (param, Type::Record(input));
@@ -256,7 +256,7 @@ impl Cursor<'_> {
                 complete = true;
                 while !self.take("}") {
                     let arm = self.cur();
-                    if let Type::Enum(name) = &ty {
+                    if let Type::Enum(name) | Type::AppliedEnum(name, _) = &ty {
                         if p.resolve(self.name()?) != *name {
                             return Err(error(arm, "ST120", format!("expected variant of {name}")));
                         }
@@ -286,7 +286,7 @@ impl Cursor<'_> {
                     self.take(",");
                 }
                 if let Some(missing) = remaining.keys().next() {
-                    let prefix = if let Type::Enum(name) = &ty { format!("{name}.") } else { String::new() };
+                    let prefix = if let Type::Enum(name) | Type::AppliedEnum(name, _) = &ty { format!("{name}.") } else { String::new() };
                     return Err(error(at, "ST120", format!("missing match arm {prefix}{missing}")));
                 }
                 loans.resume(joined, &mut vars);

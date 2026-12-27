@@ -9,7 +9,7 @@ impl Program {
         if !self.fits(ty, 1, &mut 512) {
             return Err(error(at, "ST130", "type exceeds depth 12 or 512 expanded nodes"));
         }
-        Ok(())
+        self.require_shape(ty, at)
     }
 
     fn fits(&self, ty: &Type, depth: usize, left: &mut usize) -> bool {
@@ -21,12 +21,17 @@ impl Program {
                     && self.record_schema(ty).values().all(|t| self.fits(t, depth + 1, left))
             }
             Type::Record(n) => self.types[n].values().all(|t| self.fits(t, depth + 1, left)),
-            Type::Enum(n) => {
+            Type::Enum(n) | Type::AppliedEnum(n, _) => {
+                let args: &[Type] = match ty {
+                    Type::AppliedEnum(_, args) => args.as_ref(),
+                    _ => &[],
+                };
+                if !args.iter().all(|t| self.fits(t, depth + 1, left)) { return false; }
                 // Count the labels as well as their possible payloads.
                 let Some(rest) = left.checked_sub(self.enums[n].len()) else { return false };
                 *left = rest;
                 self.payloads.get(n).is_none_or(|cases|
-                    cases.values().all(|t| self.fits(t, depth + 1, left)))
+                    cases.values().all(|t| self.fits(&t.substitute(args), depth + 1, left)))
             }
             Type::List(t) | Type::Optional(t) => self.fits(t, depth + 1, left),
             Type::Result(a, b) => self.fits(a, depth + 1, left) && self.fits(b, depth + 1, left),
@@ -36,21 +41,23 @@ impl Program {
 
     // Only match checking needs the entire set. A data literal looks up
     // its own label without copying other cases for each element.
-    pub(super) fn payload<'a>(&'a self, ty: &'a Type, label: &str) -> Option<Option<&'a Type>> {
+    pub(super) fn payload(&self, ty: &Type, label: &str) -> Option<Option<Type>> {
         Some(match (ty, label) {
             (Type::Optional(_), "None") => None,
             (Type::Optional(t), "Some") | (Type::Result(t, _), "Ok")
-                | (Type::Result(_, t), "Err") => Some(t.as_ref()),
+                | (Type::Result(_, t), "Err") => Some(t.as_ref().clone()),
             (Type::Enum(name), _) if self.enums[name].contains(label) =>
-                self.payloads.get(name).and_then(|m| m.get(label)),
+                self.payloads.get(name).and_then(|m| m.get(label)).cloned(),
+            (Type::AppliedEnum(name, args), _) if self.enums[name].contains(label) =>
+                self.payloads.get(name).and_then(|m| m.get(label)).map(|t| t.substitute(args)),
             _ => return None,
         })
     }
 
     pub(super) fn cases(&self, ty: &Type) -> Option<Map<Option<Type>>> {
         Some(match ty {
-            Type::Enum(n) => self.enums[n].iter().map(|label| {
-                let payload = self.payloads.get(n).and_then(|m| m.get(label)).cloned();
+            Type::Enum(n) | Type::AppliedEnum(n, _) => self.enums[n].iter().map(|label| {
+                let payload = self.payload(ty, label).expect("declared case");
                 (label.clone(), payload)
             }).collect(),
             Type::Optional(item) => Map::from([
@@ -112,8 +119,8 @@ impl Cursor<'_> {
                 }
                 Ok(Value::List(item.as_ref().clone(), values.into()))
             }
-            Type::Enum(_) | Type::Optional(_) | Type::Result(_, _) => {
-                if let Type::Enum(name) = expected {
+            Type::Enum(_) | Type::AppliedEnum(..) | Type::Optional(_) | Type::Result(_, _) => {
+                if let Type::Enum(name) | Type::AppliedEnum(name, _) = expected {
                     self.expect(short(name))?;
                     self.expect(".")?;
                 }
@@ -122,7 +129,7 @@ impl Cursor<'_> {
                     .ok_or_else(|| error(at, "ST120", "unknown case for this input type"))?;
                 if let Some(item) = payload {
                     self.expect("(")?;
-                    let value = self.data(p, item)?;
+                    let value = self.data(p, &item)?;
                     self.expect(")")?;
                     Ok(Value::Tagged(expected.clone(), label, Some(Arc::new(value))))
                 } else if let Type::Enum(name) = expected {

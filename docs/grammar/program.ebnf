@@ -12,7 +12,7 @@ arguments   = "<" ty { "," ty } ">" ;
 domain      = "unit" ID | "type" ID "=" "Int" "within" bound "." "." bound ;
 record      = "type" ID [ parameters ] "{" field { "," field } "}" ;
 field       = [ "sensitive" ] ID ":" ty ;
-enumeration = "enum" ID "{" case { "," case } [ "," ] "}" ;
+enumeration = "enum" ID [ parameters ] "{" case { "," case } [ "," ] "}" ;
 case        = ID [ "(" ty ")" ] ;
 scalar      = "Text" | "Int" | "Bool" | domainName ;
 domainName  = ID ;
@@ -24,10 +24,10 @@ result      = "Result" "<" ty "," ty ">" ;
 tag         = enumName "." ID | "Some" | "None" | "Ok" | "Err" ;
 pattern     = tag [ "(" ID ")" ] ;
 
-function    = "fn" ID "(" [ param { "," param } ] ")" "->" ty block ;
+function    = "fn" ID [ parameters ] "(" [ param { "," param } ] ")" "->" ty block ;
 param       = ID ":" ty ;
 signature   = ID "(" ID ":" recordName ")" "->" ;
-pureFlow    = "workflow" signature enumName block ;
+pureFlow    = "workflow" signature enumName [ arguments ] block ;
 block       = "{" { local | update | borrow | release | loop | check | branch | exhaustive | ret } "}" ;
 local       = ( "let" | "var" ) ID [ ":" ty ] "=" expr ;
 update      = "set" ID "=" expr ;
@@ -116,7 +116,8 @@ comparison  = "==" | "!=" | "<" | "<=" | ">" | ">="
 sum         = product { ( "+" | "-" ) product } ;
 product     = unary { ( "*" | "/" | "%" ) unary } ;
 unary       = ( "!" | "-" ) unary | atom { "." ID } ;
-atom        = STR | UINT | "true" | "false" | ID [ args ] | tag [ "(" expr ")" ]
+atom        = STR | UINT | "true" | "false" | ID [ [ arguments ] args ]
+            | ( tag | enumName arguments "." ID ) [ "(" expr ")" ]
             | "(" expr ")" | make | list | recovery ;
 recovery    = "recover" "(" expr "," expr ")" ;
 list        = "[" [ expr { "," expr } ] "]" ;

@@ -5,9 +5,10 @@ use super::{Diagnostic, Engine, EvalError, Function, Program, Record, Type, Valu
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-/// Host values. Use Variant for enums that have only unit cases. All other
-/// cases use Tagged, including None and unit cases in mixed enums. Labels
-/// are unqualified. Reject duplicate fields before constructing a record.
+/// Host values. Use Variant for ordinary enums that have only unit cases.
+/// All other cases use Tagged, including generic enums and unit cases in
+/// mixed enums. Labels are unqualified. Reject duplicate fields before
+/// constructing a record.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Data {
     Int(i64),
@@ -74,6 +75,12 @@ impl Program {
                     ("Ok".into(), Some(self.schema(ok))),
                     ("Err".into(), Some(self.schema(err))),
                 ]),
+            },
+            Type::AppliedEnum(..) => Schema::Tagged {
+                name: ty.label(),
+                variants: self.cases(ty).expect("declared enum").into_iter().map(|(label, item)|
+                    (label, item.as_ref().map(|t| self.schema(t)))
+                ).collect(),
             },
             Type::Enum(name) if self.tagged_enum(name) => Schema::Tagged {
                 name: name.clone(),
@@ -151,7 +158,7 @@ impl Program {
                 let expected = self.payload(ty, &label)
                     .ok_or_else(|| Diagnostic::new("ST110", 0, 0, "unknown tagged case"))?;
                 let value = match (expected, payload) {
-                    (Some(inner), Some(item)) => Some(Arc::new(self.import(*item, inner, budget)?)),
+                    (Some(inner), Some(item)) => Some(Arc::new(self.import(*item, &inner, budget)?)),
                     (None, None) => {
                         // Match and equality use the same unit value as a source literal.
                         if let Type::Enum(name) = ty {
