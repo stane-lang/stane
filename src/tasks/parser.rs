@@ -73,7 +73,7 @@ fn apply(c: &mut Cursor<'_>, p: &Program, arg: &str, input: &Type, output: &Type
     let at = c.cur();
     let name = p.resolve(c.name()?);
     let valid = p.functions.get(&name).is_some_and(|f| {
-        f.params.len() == 1 && &f.params[0].1 == input && &f.output == output
+        !p.generic_functions.contains_key(&name) && f.params.len() == 1 && &f.params[0].1 == input && &f.output == output
     });
     if !valid {
         return Err(error(at, "ST120", "expected a pure unary function with matching types"));
@@ -279,7 +279,7 @@ impl Context<'_> {
             c.expect("{")?;
             while !c.take("}") {
                 let arm_at = c.cur();
-                if let Type::Enum(name) = &ty {
+                if let Type::Enum(name) | Type::AppliedEnum(name, _) = &ty {
                     if p.resolve(c.name()?) != *name {
                         return Err(error(arm_at, "ST120", "wrong enum in task match"));
                     }

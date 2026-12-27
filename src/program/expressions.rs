@@ -106,21 +106,24 @@ impl Expression<'_> {
     }
 
     fn variant(&mut self, c: &mut Cursor<'_>, name: String, depth: usize) -> Check<(Type, Expr)> {
+        let start = c.cur();
+        let ty = c.enum_instance(self.program, name.clone(), 1)?;
+        self.program.check_shape(&ty, start)?;
         c.expect(".")?;
         let at = c.cur();
         let label = c.case_name()?;
-        if !self.program.enums[&name].contains(&label) {
-            return Err(error(at, "ST110", format!("unknown variant {name}.{label}")));
-        }
-        let ty = Type::Enum(name.clone());
-        if let Some(expected) = self.program.payloads.get(&name).and_then(|m| m.get(&label)) {
+        let expected = self.program.payload(&ty, &label)
+            .ok_or_else(|| error(at, "ST110", format!("unknown variant {name}.{label}")))?;
+        if let Some(expected) = expected {
             c.expect("(")?;
-            let (actual, item) = self.parse(c, 1, depth + 1, Some(expected))?;
+            let (actual, item) = self.parse(c, 1, depth + 1, Some(&expected))?;
             c.expect(")")?;
-            if actual != *expected {
+            if actual != expected {
                 return Err(error(at, "ST120", format!("wrong payload for {name}.{label}")));
             }
             Ok((ty.clone(), Expr::Tag(ty, label, Box::new(item))))
+        } else if matches!(ty, Type::AppliedEnum(..)) {
+            Ok((ty.clone(), Expr::Literal(Value::Tagged(ty, label, None))))
         } else {
             Ok((ty, Expr::Literal(Value::Variant(name, label))))
         }
@@ -192,8 +195,14 @@ impl Expression<'_> {
             self.program.domain_expr(t, name, ty, expr)?
         } else if t.kind == Kind::Ident {
             let name = c.name()?;
-            if c.take("(") {
-                let name = self.program.resolve(name);
+            let resolved = self.program.resolve(name.clone());
+            // Preserve angle comparisons on locals, even if a function
+            // with the same name exists in the outer declaration scope.
+            if c.cur().text == "(" || (c.cur().text == "<" && !self.vars.contains_key(&name)
+                && self.program.generic_functions.contains_key(&resolved)) {
+                let name = resolved;
+                let types = c.call_types(self.program, &name, t)?;
+                c.expect("(")?;
                 let f = self.program.functions.get(&name)
                     .ok_or_else(|| error(t, "ST110", format!("unknown pure function {name}")))?;
                 let mut args = Vec::new();
@@ -203,8 +212,9 @@ impl Expression<'_> {
                         let Some((_, expected)) = f.params.get(args.len()) else {
                             return Err(error(pos, "ST120", format!("too many arguments for {name}")));
                         };
-                        let (actual, expr) = self.parse(c, 1, depth + 1, Some(expected))?;
-                        if actual != *expected {
+                        let expected = expected.substitute(&types);
+                        let (actual, expr) = self.parse(c, 1, depth + 1, Some(&expected))?;
+                        if actual != expected {
                             return Err(error(pos, "ST120", format!("expected {expected:?} in {name}")));
                         }
                         args.push(expr);
@@ -215,7 +225,7 @@ impl Expression<'_> {
                 if args.len() != f.params.len() {
                     return Err(error(t, "ST120", format!("missing argument for {name}")));
                 }
-                (f.output.clone(), Expr::Call(name, args, t.start))
+                (f.output.substitute(&types), Expr::Call(name, args, t.start, types))
             } else if let Some(ty) = self.vars.get(&name) {
                 (ty.clone(), Expr::Local(name))
             } else {

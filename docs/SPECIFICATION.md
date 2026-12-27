@@ -14,7 +14,7 @@ For a first program, use `stane "next"` and the [one-penny lesson](guides/contro
 
 | Profile | Where to start |
 | --- | --- |
-| Typed programs | [Decisions and native tests](#decision-engine) · [Calculations](#language-fundamentals) · [Units](#domain-types-and-units) · [Local borrowing](#local-borrowing) · [Nested records and typed cases](#nested-records-and-typed-cases) · [Generic types and recovery](#generic-records-and-recovery) · [Pure built-ins](#pure-built-ins) |
+| Typed programs | [Decisions and native tests](#decision-engine) · [Calculations](#language-fundamentals) · [Units](#domain-types-and-units) · [Generic functions](#generic-functions-and-enums) · [Local borrowing](#local-borrowing) · [Nested records and typed cases](#nested-records-and-typed-cases) · [Generic types and recovery](#generic-records-and-recovery) · [Pure built-ins](#pure-built-ins) |
 | Guard applications | [Guards and sensitive fields](#guards-and-sensitive-fields) · [Scenarios, constraints and shared guards](#scenarios-constraints-and-shared-guards) · [Local modules](#executable-local-modules) |
 | Workflows | Managed programs · [Linked applications](#linked-applications) · [Typed agent tasks](#executable-agent-tasks) · Referral workflows · Standalone policies |
 | Design and history | [Proposed application language](grammar/language.ebnf) · Earlier contract syntax recognised under `stane "0.1"` |
@@ -341,10 +341,34 @@ test "two pounds is two hundred pence" {
 
 [The grid example](../examples/collections/grid.stane) and [conformance tests](../tests/collections.rs) exercise the following rules.
 
-- Declare one to four distinct type parameters on a record. The parameter names are local to its field types and cannot shadow earlier declarations or built-ins. The compiler stores the field type trees and substitutes concrete arguments on use. Type identity includes the defining module, name and ordered arguments. No implicit conversions, recursive templates, parameterised functions or parameterised enums.
+- Declare one to four distinct type parameters on a record. The parameter names are local to its field types and cannot shadow earlier declarations or built-ins. The compiler stores the field type trees and substitutes concrete arguments on use. Type identity includes the defining module, name and ordered arguments. Recursive templates and implicit conversions are rejected.
 - A program constructs `new Batch<Int> { rows: [[1], []] }`. A data file uses `new Batch { rows: [[1], []] }`. Data always receives the concrete arguments from the expected type, even when a field is empty. The host exports the concrete schema. All nested types obey the expansion limits above, counting type arguments as well as substituted fields.
 - `recover(attempt, fallback)` evaluates `attempt` once. It must have known type `Option<T>` or `Result<T, E>`. The fallback must type-check as `T` even if it will never run. `Some` and `Ok` yield their payloads directly. Only `None` and `Err` evaluate the fallback. Use exhaustive `match` when the error value matters. A decoder, assertion, arithmetic, call, budget or host fault propagates unchanged.
 - `recover` is now reserved for a lazy expression. Rename any earlier declaration with that name. Older single-file syntax and wire encoding remain available.
+
+### Generic functions and enums
+
+Declare one to four distinct type parameters after the name of a pure function or enum. Supply the exact arguments, in order, at a call or constructor. Use the unparameterised enum name in a pattern. The scrutinee fixes the payload type. See [selecting one inspection](../examples/generics/selection.stane) and the [generic functions guide](guides/generics.md).
+
+```stane
+stane "next"
+enum Pick<T> { Empty, Found(T) }
+
+fn first<T>(items: List<T>) -> Pick<T> {
+    match at(items, 0) {
+        None => { return Pick<T>.Empty }
+        Some(item) => { return Pick<T>.Found(item) }
+    }
+}
+
+test "an empty list has no first item" {
+    assert first<Int>([]) == Pick<Int>.Empty
+}
+```
+
+- Check each body at declaration time, including unused functions. Parameters are opaque. A body can pass through a `T` or use it in a collection. It cannot assume `T` has a particular field or supports arithmetic. The compiler checks every arm and requires exhaustive matching.
+- A function may refer only to earlier declarations. Generic calls use the same evaluation, iteration and call limits as other calls. The compiler tracks up to 128 distinct parameter-dependent type shapes per function, including those required by nested calls. Each instantiation must satisfy the existing depth and size limits after substitution.
+- Expose a concrete wrapper to a host or task. A generic function on its own has no concrete input schema. Data literals use the expected concrete type to interpret payloads. Type identity includes the declared enum and the ordered type arguments.
 
 ### Block syntax
 
@@ -382,7 +406,7 @@ The older `use` grammar in [language.ebnf](grammar/language.ebnf) belongs to the
 
 ## 5. Types and values
 
-The type system is static, nominal and first order. Values are immutable. Bindings may be reassigned only where explicitly declared mutable. There is no null, implicit truthiness, implicit conversion, pointer or subtyping. The executable record templates above are the supported form of user-defined generics.
+The type system is static, nominal and first order. Values are immutable. Bindings may be reassigned only where explicitly declared mutable. There is no null, implicit truthiness, implicit conversion, pointer or subtyping. Records, enums and pure functions support explicit type parameters.
 
 | Type | Domain and operations |
 | --- | --- |

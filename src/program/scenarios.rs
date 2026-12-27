@@ -97,7 +97,7 @@ impl Cursor<'_> {
             fields.insert(key.to_owned(), value);
         }
         let proposal = Value::Record(Arc::new(Record { ty: Type::Record("Proposal".into()), fields }));
-        let call = Expr::Call(guard.name.clone(), vec![Expr::Literal(proposal)], at.start);
+        let call = Expr::Call(guard.name.clone(), vec![Expr::Literal(proposal)], at.start, vec![]);
         let site = self.cur();
         self.expect("expect")?;
         let tag = self.cur();

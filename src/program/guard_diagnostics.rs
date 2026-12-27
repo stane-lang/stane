@@ -215,7 +215,7 @@ impl Reads {
     fn predicate(&mut self, p: &Program, expr: &Expr, names: &Map<String>) -> Expr {
         // A library requirement receives its entire contract. Inspect the
         // predicate itself, substituting its bindings, to count actual reads.
-        if let Expr::Call(name, args, _) = expr {
+        if let Expr::Call(name, args, _, _) = expr {
             if name.contains("::$check") {
                 let function = &p.functions[name];
                 let locals = function.params.iter().zip(args).filter_map(|((name, _), arg)| {
@@ -251,7 +251,7 @@ impl Reads {
                 *at = 0;
                 self.resolve(p, inner, names);
             }
-            Expr::Call(name, args, at) => {
+            Expr::Call(name, args, at, _) => {
                 *at = 0;
                 for (arg, (param, _)) in args.iter_mut().zip(&p.functions[name.as_str()].params) {
                     self.resolve(p, arg, names);

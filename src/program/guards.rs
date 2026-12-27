@@ -153,7 +153,7 @@ impl Cursor<'_> {
             return Err(error(id, "ST130", "guard requires space for its three generated types"));
         }
         if !p.tools.is_empty() || !p.agents.is_empty() || p.workflows().next().is_some()
-            || !p.enums.contains_key("Reason") || p.payloads.contains_key("Reason")
+            || !p.enums.contains_key("Reason") || p.payloads.contains_key("Reason") || p.enum_arity.contains_key("Reason")
             || ["Operation", "Decision", "Proposal"].iter().any(|key| p.scope.contains_key(*key))
             || !p.types.contains_key("Args") || !p.types.contains_key("Facts")
         {
@@ -267,7 +267,7 @@ impl Cursor<'_> {
                     }
                     let args = checks.args.keys().map(|k| field(&request, k))
                         .chain(checks.facts.keys().map(|k| field(&evidence, k))).collect();
-                    let ok = Expr::Call(rule.predicate.clone(), args, rule.at);
+                    let ok = Expr::Call(rule.predicate.clone(), args, rule.at, vec![]);
                     let failure = outcome(&rule.tag, rule.reason.clone(), rule.at);
                     body.push(Statement::If(ok, vec![], vec![failure], rule.at));
                     conditions += 1;

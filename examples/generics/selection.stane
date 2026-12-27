@@ -1,0 +1,44 @@
+stane "next"
+
+// A proposed list must identify exactly one candidate before review.
+enum Pick<T> { Empty, Found(T), Ambiguous }
+
+fn exactly_one<T>(items: List<T>) -> Pick<T> {
+    if len(items) > 1 { return Pick<T>.Ambiguous }
+    match at(items, 0) {
+        None => { return Pick<T>.Empty }
+        Some(item) => { return Pick<T>.Found(item) }
+    }
+}
+
+type Inspection { reference: Text, due: Bool }
+type Repair { ticket: Int, urgent: Bool }
+enum Route { NoWork, ResolveDuplicates, Queue, CheckDueDate }
+
+fn route(items: List<Inspection>) -> Route {
+    match exactly_one<Inspection>(items) {
+        Pick.Empty => { return Route.NoWork }
+        Pick.Ambiguous => { return Route.ResolveDuplicates }
+        Pick.Found(item) => {
+            if item.due { return Route.Queue }
+            return Route.CheckDueDate
+        }
+    }
+}
+
+fn select_repair(items: List<Repair>) -> Pick<Repair> {
+    return exactly_one<Repair>(items)
+}
+
+test "do not silently take the first of two inspections" {
+    let site = new Inspection { reference: "A7", due: true }
+    assert route([]) == Route.NoWork
+    assert route([site]) == Route.Queue
+    assert route([site, site]) == Route.ResolveDuplicates
+}
+
+test "reuse the helper with repair tickets" {
+    let repair = new Repair { ticket: 173, urgent: false }
+    assert select_repair([repair]) == Pick<Repair>.Found(repair)
+    assert select_repair([]) == Pick<Repair>.Empty
+}

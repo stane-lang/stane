@@ -84,13 +84,14 @@ pub(super) struct Engine<'a> {
     depth: usize,
     assertions: usize,
     position: usize,
+    type_args: Vec<Type>,
     pub(super) trace: Option<trace::Trace>,
     pub(super) scenario: Option<scenarios::Observation>,
 }
 
 impl<'a> Engine<'a> {
     pub(super) fn new(program: &'a Program) -> Self {
-        Self { program, remaining: 16_384, depth: 0, assertions: 0, position: 0, trace: None, scenario: None }
+        Self { program, remaining: 16_384, depth: 0, assertions: 0, position: 0, type_args: vec![], trace: None, scenario: None }
     }
 
     pub(super) fn test_failure(&mut self, test: &Test) -> Option<Diagnostic> {
@@ -237,7 +238,7 @@ impl<'a> Engine<'a> {
         for (k, expr) in &make.fields {
             fields.insert(k.clone(), self.eval(expr, env)?);
         }
-        Ok(Record { ty: make.ty.clone(), fields })
+        Ok(Record { ty: make.ty.substitute(&self.type_args), fields })
     }
 
     pub(super) fn truth(&mut self, expr: &Expr, env: &Values) -> Check<bool> {
@@ -289,6 +290,8 @@ impl<'a> Engine<'a> {
     fn value(&mut self, expr: &Expr, env: &Values) -> Check<Value> {
         use Value::{Bool, Int};
         let (op, a, b, at) = match expr {
+            Expr::Literal(Value::Tagged(ty, name, None)) =>
+                return Ok(Value::Tagged(ty.substitute(&self.type_args), name.clone(), None)),
             Expr::Literal(x) => return Ok(x.clone()),
             Expr::Local(name) => return Ok(env[name].clone()),
             Expr::Field(base, key) => {
@@ -315,9 +318,15 @@ impl<'a> Engine<'a> {
                 self.note(*at, "Constraint", if pass { "Pass" } else { "Fail" });
                 return Ok(Bool(pass));
             }
-            Expr::Call(name, args, at) => {
+            Expr::Call(name, args, at, types) => {
+                // Evaluate arguments in the caller's type environment. Only the
+                // callee's constructors should see the newly supplied bindings.
                 let values = args.iter().map(|e| self.eval(e, env)).collect::<Check<Vec<_>>>()?;
-                return self.call(name, values, *at);
+                let resolved = types.iter().map(|t| t.substitute(&self.type_args)).collect();
+                let caller = std::mem::replace(&mut self.type_args, resolved);
+                let result = self.call(name, values, *at);
+                self.type_args = caller;
+                return result;
             }
             Expr::Builtin(name, args, at) => {
                 let values = args.iter().map(|e| self.eval(e, env)).collect::<Check<Vec<_>>>()?;
@@ -325,12 +334,12 @@ impl<'a> Engine<'a> {
             }
             Expr::Tag(ty, name, expr) => {
                 let payload = Arc::new(self.eval(expr, env)?);
-                return Ok(Value::Tagged(ty.clone(), name.clone(), Some(payload)));
+                return Ok(Value::Tagged(ty.substitute(&self.type_args), name.clone(), Some(payload)));
             }
             Expr::Construct(make) => return Ok(Value::Record(Arc::new(self.make(make, env)?))),
             Expr::List(ty, items) => {
                 let values = items.iter().map(|e| self.eval(e, env)).collect::<Check<Vec<_>>>()?;
-                return Ok(Value::List(ty.clone(), values.into()));
+                return Ok(Value::List(ty.substitute(&self.type_args), values.into()));
             }
             Expr::Recover(attempt, fallback, at) => {
                 // Only explicit typed absence/failure is recoverable. Errors from

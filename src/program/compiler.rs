@@ -364,12 +364,21 @@ pub(super) fn declarations(
                 p.check_shape(&Type::Record(name), id)?;
             }
             "enum" => {
+                if c.take("<") { p.parameters = c.parameters(p)?; }
                 let (variants, payloads) = c.variants(p, &name)?;
+                let count = p.parameters.len();
+                p.parameters.clear();
                 p.enums.insert(name.clone(), variants);
                 if !payloads.is_empty() {
                     p.payloads.insert(name.clone(), payloads);
                 }
-                p.check_shape(&Type::Enum(name), id)?;
+                let ty = if count == 0 {
+                    Type::Enum(name)
+                } else {
+                    p.enum_arity.insert(name.clone(), count);
+                    Type::AppliedEnum(name, (0..count).map(Type::Parameter).collect())
+                };
+                p.check_shape(&ty, id)?;
             }
             "constraint" => {
                 let constraint = c.constraint()?;
@@ -380,11 +389,7 @@ pub(super) fn declarations(
                 c.library_guard(p, name)?;
             }
             "guard" => c.guard(p, name, id)?,
-            "fn" => {
-                // Publish only a fully checked definition. Forward calls and recursion fail.
-                let f = c.function(p)?;
-                p.functions.insert(name, f);
-            }
+            "fn" => c.define_function(p, name)?,
             "agent" => {
                 let agent = c.agent(p)?;
                 p.agents.insert(name, agent);
