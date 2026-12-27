@@ -41,7 +41,7 @@ The first example calls a helper and tests both sides of the threshold. Delete `
 - Project public fields directly from the original parameter. Passing a whole mixed record through an alias or helper conservatively carries all its labels. Calculations, built-ins, containers, recovery values and helper results inherit sensitivity from any private operand. There is no automatic release for a count, hash or threshold result.
 - If a nested output contains a sensitive field, mark its top-level container sensitive too. This keeps the classification visible even to a receiver that reads only the outer record.
 - An `if` or `match` on a sensitive input makes all fields returned under that choice sensitive. This includes fallthrough after a possible early return. A sensitive assertion in the entry is rejected. Put loops and mutation in pure helpers with explicit parameters. Unsupported entry shapes give `ST340`.
-- Only incoming values can introduce private host data. Keep source code, literal values and native test fixtures free of secrets. Ordinary programs without a handoff keep their existing field metadata and guard behaviour.
+- Mark private data on the input record. A label added only to a temporary record cannot protect an earlier public input. Keep source code, literal values and native test fixtures free of secrets. Ordinary programs without a handoff keep their existing field metadata and guard behaviour.
 
 The sensitive inspection of `quotes.stane` reports `Batch.quotes` and `Brief.payable` with `"handling":"handoff"`. It reveals field names and no fixture values.
 
@@ -49,7 +49,7 @@ The sensitive inspection of `quotes.stane` reports `Batch.quotes` and `Brief.pay
 
 In [quote review](../../examples/flow/quotes.stane) a buyer needs one quote. The register supplies a public reference, private whole-pound amounts and a discount. `select_one<Pounds>` distinguishes a missing quote from duplicates. A single £12 quote with a 10% discount becomes `Selection<Pence>.Single(Pence(1080))`. The result is sensitive even when the list is empty, because its case reveals information about the list.
 
-Try removing `sensitive` from `Brief.payable` in a copy. Expect `ST341`. Restore it and change the call to `select_one<Pence>(quotes)`. The element type now disagrees with the input, so expect `ST120`. The [combined Rust test](../../tests/handoff.rs) also tries a plain integer, a mislabeled amount, a negative quote, overflow and a discount above 100%.
+Try removing `sensitive` from `Brief.payable` in a copy. Expect `ST341`. Restore it and change the call to `select_one<Pence>(quotes)`. The element type now disagrees with the input, so expect `ST120`. The [combined Rust test](../../tests/handoff.rs) also tries a plain integer, a mislabelled amount, a negative quote, overflow and a discount above 100%.
 
 ## Connect the Rust host
 
