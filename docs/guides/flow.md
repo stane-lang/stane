@@ -28,6 +28,7 @@ Run these from the repository root with Rust installed.
 
 ```text
 cargo run --locked --offline -- inspect examples/flow/grants.stane
+cargo run --locked --offline -- inspect --sensitive examples/flow/quotes.stane
 cargo run --locked --offline -- test examples/flow
 cargo test --locked --offline --test handoff
 ```
@@ -41,6 +42,8 @@ The first example calls a helper and tests both sides of the threshold. Delete `
 - If a nested output contains a sensitive field, mark its top-level container sensitive too. This keeps the classification visible even to a receiver that reads only the outer record.
 - An `if` or `match` on a sensitive input makes all fields returned under that choice sensitive. This includes fallthrough after a possible early return. A sensitive assertion in the entry is rejected. Put loops and mutation in pure helpers with explicit parameters. Unsupported entry shapes give `ST340`.
 - Only incoming values can introduce private host data. Keep source code, literal values and native test fixtures free of secrets. Ordinary programs without a handoff keep their existing field metadata and guard behaviour.
+
+The sensitive inspection of `quotes.stane` reports `Batch.quotes` and `Brief.payable` with `"handling":"handoff"`. It reveals field names and no fixture values.
 
 ## Combine units, generics and a handoff
 

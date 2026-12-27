@@ -14,7 +14,7 @@ Find `module review exports check` and `pure main(notices::Review) -> notices::D
 
 Try `target/debug/stane inspect examples/controls/invoice.stane`. Look for the limits on `InvoiceAmount`, the trusted field `recordedPence`, two requirements in `MatchLedger` and four scenarios. Run `target/debug/stane scenario examples/controls` to exercise all 14 [scenarios](controls.md). The `test` command runs scenarios alongside ordinary tests.
 
-For an adapter that needs [sensitive field labels](guards.md), use `target/debug/stane inspect --sensitive examples/guards/screen.stane`. Its machine-readable output lists marked fields and their handling. Full inspection also reveals the purpose and bounds of a one-time check. Keep that report private.
+For an adapter that needs [sensitive field labels](guards.md), use `target/debug/stane inspect --sensitive examples/guards/screen.stane`. Its machine-readable output lists marked fields and their handling. For a [checked handoff](flow.md), `handling` is `handoff` and ordinary inspection shows the declared route. Full inspection also reveals the purpose and bounds of a one-time check. Keep that report private.
 
 For live feedback, connect the Rust language server. Use [lint and coverage](guard-diagnostics.md) to distinguish a missing expectation from a failing scenario.
 

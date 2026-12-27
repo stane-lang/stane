@@ -19,6 +19,34 @@ fn rejects(source: &str, code: &str) {
 }
 
 #[test]
+fn cli_runs_the_examples_and_reports_the_route_without_private_values() {
+    let run = |args: &[&str]| std::process::Command::new(env!("CARGO_BIN_EXE_stane"))
+        .args(args).output().unwrap();
+    let file = "examples/flow/quotes.stane";
+    let labels = run(&["inspect", "--sensitive", file]);
+    assert!(labels.status.success(), "{labels:?}");
+    assert_eq!(String::from_utf8(labels.stdout).unwrap().trim(), concat!(
+        r#"[{"record":"Batch","field":"quotes","sensitive":true,"handling":"handoff"},"#,
+        r#"{"record":"Brief","field":"payable","sensitive":true,"handling":"handoff"}]"#,
+    ));
+    let route = run(&["inspect", file]);
+    assert!(route.status.success(), "{route:?}");
+    let report = String::from_utf8(route.stdout).unwrap();
+    assert!(report.contains("handoff prepare from QuoteRegister to BuyingDesk"));
+    assert!(!report.contains("R17"));
+    for args in [
+        &["test", "examples/units", "examples/generics", "examples/flow"][..],
+        &["scenario", "examples/units/invoice.stane"][..],
+    ] {
+        let result = run(args);
+        assert!(result.status.success(), "{result:?}");
+    }
+    let formatted = stane::editor::format(QUOTES.as_bytes()).unwrap();
+    assert_eq!(formatted, stane::editor::format(formatted.as_bytes()).unwrap());
+    assert!(compile(formatted.as_bytes()).unwrap().handoff().is_some());
+}
+
+#[test]
 fn published_units_generics_and_handoff_snippets_stay_executable() {
     let spec = include_str!("../docs/SPECIFICATION.md");
     for document in [
@@ -92,8 +120,8 @@ fn a_generic_quote_handoff_checks_units_ranges_and_derived_fields_together() {
         type Price { sensitive amount: Pounds }
         type Conversion { answer: Pence }
         fn same<T>(value: T) -> T { return value }
-        fn convert(input: Price) -> Conversion {
-            return new Conversion { answer: Pence(same<Pounds>(input.amount).value * 100) }
+        fn convert(quote: Price) -> Conversion {
+            return new Conversion { answer: Pence(same<Pounds>(quote.amount).value * 100) }
         }
         handoff convert from Register to Desk"#;
     rejects(probe, "ST341");
