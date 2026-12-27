@@ -1,7 +1,11 @@
-program     = "stane" STR ( library | application | agentTask | guardFile | linkedApp ) EOF ;
+program     = "stane" STR ( library | application | handoffFile | agentTask | guardFile | linkedApp ) EOF ;
 library     = "module" path { import } libraryItem { libraryItem } ;
 libraryItem = [ "pub" ] ( domain | record | enumeration | function | constraint ) | libraryGuard | test ;
 application = { import } { definition } entry { definition | entry } ;
+(* Exactly one route in a standalone program. The named function has one
+   concrete input record and explicitly constructs the result record. *)
+handoffFile = { domain | record | enumeration | constraint | function | test }
+              "handoff" ID "from" ID "to" ID ;
 path        = segment { ":" ":" segment } ;
 segment     = LOWER_NAME ;
 import      = "import" path ":" ":" "{" ID { "," ID } "}" ;
@@ -99,7 +103,8 @@ otherwise   = "else" ( "Hold" | "Reject" ) "(" ID ")" ;
    field. All other Args and Facts fields must then be Bool. Bounds are
    inclusive and leave at least two Int values on each outcome. The purpose is a
    nonblank single line of at most 160 UTF-8 bytes. *)
-(* Outside guards a sensitive field is metadata only. A sensitive guard
+(* Outside guards and checked handoffs a sensitive field is metadata only.
+   A sensitive guard
    must precede functions and tests and omit the marked slot from literals. *)
 screening   = "check" ID range "once" "for" STR otherwise ;
 range       = "within" bound "to" bound

@@ -99,6 +99,9 @@ impl Program {
         for (record, field) in self.sensitive_fields() {
             let _ = writeln!(report, "sensitive {record}.{field}");
         }
+        if let Some(route) = self.handoff() {
+            let _ = writeln!(report, "handoff {} from {} to {}", route.function, route.source, route.destination);
+        }
         if let Some(g) = self.guard() {
             let _ = writeln!(report, "guard {} from {} permits {} on {} once for {}s",
                 g.name, g.register, g.operation, g.destination, g.seconds);

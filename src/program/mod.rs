@@ -22,8 +22,10 @@ mod decisions;
 mod loans;
 mod engine;
 mod trace;
+mod handoff;
 
 pub use engine::{EvalError, TestResult};
+pub use handoff::{Delivery, Handoff};
 use engine::Engine;
 mod expressions;
 mod host;
@@ -270,6 +272,7 @@ pub struct Program {
     // The compiler resolves short names in one file at a time. The interpreter
     // only sees the resulting nominal keys, e.g. 'notices::Post'.
     scope: Map<String>,
+    handoff: Option<Handoff>,
     guard: Option<Guard>,
     guard_sites: guard_diagnostics::Sites,
     constraints: Map<constraints::Constraint>,
@@ -306,7 +309,9 @@ impl Program {
 
     // Only declarations in the application itself are host entry points.
     fn entry(&self, name: &str) -> Option<&Function> {
-        if name.contains("::") || self.generic_functions.contains_key(name) { return None; }
+        if self.handoff.is_some() || name.contains("::") || self.generic_functions.contains_key(name) {
+            return None;
+        }
         self.functions.get(name)
     }
 

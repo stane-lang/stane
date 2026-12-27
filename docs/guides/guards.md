@@ -28,6 +28,8 @@ A Rust host can read `program.sensitive_fields()`. Before producing a log entry 
 
 **The ordinary marker is metadata.** Functions still read and return labelled fields. A value copied into a new field does not inherit its label. Mark the output explicitly and check every consumer. The CLI can print ordinary results. Keep real sensitive values out of shell arguments, test files and examples.
 
+To check a private input through a calculation, use a [checked handoff](flow.md). Stane then rejects a derived result in an unmarked output field. The host must authenticate the source and receiver.
+
 ## 2. Read a guard aloud
 
 Open [close.stane](../../examples/guards/close.stane). Read `require outstandingTasks is 0 else Hold(UnfinishedWork)` as a condition and its consequence. The field belongs to the trusted record. A unique field can be used by name. If the request and register both have `reference`, write `request.reference is evidence.reference`.

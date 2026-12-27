@@ -91,9 +91,9 @@ The examples here are small programs used to test the compiler and teach the syn
 
 ## Where we’re going
 
-[![Stane through M33, proposed features from M34 to M38 and live checks still outstanding.](docs/assets/roadmap.svg)](docs/ROADMAP.md)
+[![Stane through M34, proposed features from M35 to M38 and live checks still outstanding.](docs/assets/roadmap.svg)](docs/ROADMAP.md)
 
-[Convert units](docs/guides/units.md) and [reuse a selection rule](docs/guides/generics.md). Next on the [language roadmap](docs/ROADMAP.md) is information flow through a handoff.
+[Try the quote review](examples/flow/quotes.stane). A £12 quote with 10% off reaches the buying desk as 1,080 pence. The compiler rejects a public field for that private result. Follow the guides for [units](docs/guides/units.md), [generic functions](docs/guides/generics.md) and [handoffs](docs/guides/flow.md). The [language roadmap](docs/ROADMAP.md) proposes standard library additions next.
 
 ## Help shape Stane
 

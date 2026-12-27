@@ -1,0 +1,29 @@
+stane "next"
+
+// The queue reference is public. Even a yes/no answer about income is private.
+type Application { reference: Text, sensitive income: Int }
+type Review { reference: Text, sensitive needsReview: Bool }
+
+fn checkIncome(income: Int) -> Bool {
+    return income < 10000
+}
+
+fn prepare(application: Application) -> Review {
+    let check = checkIncome(application.income)
+    return new Review { reference: application.reference, needsReview: check }
+}
+
+test "review below threshold" {
+    let sample = new Application { reference: "G-14", income: 9999 }
+    let review = prepare(sample)
+    assert review.reference == "G-14"
+    assert review.needsReview
+}
+
+test "threshold itself" {
+    let sample = new Application { reference: "G-15", income: 10000 }
+    let review = prepare(sample)
+    assert not review.needsReview
+}
+
+handoff prepare from GrantsRegister to ReviewDesk
