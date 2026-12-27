@@ -6,6 +6,24 @@ const SELECTION: &[u8] = include_bytes!("../examples/generics/selection.stane");
 const DELIVERY: &[u8] = include_bytes!("../examples/generics/delivery.stane");
 
 #[test]
+fn a_concrete_workflow_uses_tagged_cases_even_for_a_unit_only_generic_enum() {
+    let p = compile(br#"stane "next"
+        enum Flag<T> { On, Off }
+        type Switch { state: Flag<Int> }
+        workflow readSwitch(item: Switch) -> Flag<Int> { return item.state }
+    "#).unwrap();
+    let (_, Schema::Tagged { name, variants }) = p.signature("readSwitch").unwrap()
+        else { panic!("expected a tagged generic enum") };
+    assert_eq!(name, "Flag<Int>");
+    assert_eq!(variants, BTreeMap::from([("On".into(), None), ("Off".into(), None)]));
+    let switch = |state| Data::Record(BTreeMap::from([("state".into(), state)]));
+    let on = Data::Tagged("On".into(), None);
+    assert_eq!(p.evaluate_data("readSwitch", switch(on.clone())).unwrap(), on);
+    assert!(matches!(p.evaluate_data("readSwitch", switch(Data::Variant("On".into()))),
+        Err(EvalError::Input(_))));
+}
+
+#[test]
 fn generic_arguments_preserve_domain_identity_and_bounds() {
     let source = r#"stane "next"
         unit Pence

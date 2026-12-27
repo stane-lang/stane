@@ -27,7 +27,7 @@ pattern     = tag [ "(" ID ")" ] ;
 function    = "fn" ID [ parameters ] "(" [ param { "," param } ] ")" "->" ty block ;
 param       = ID ":" ty ;
 signature   = ID "(" ID ":" recordName ")" "->" ;
-pureFlow    = "workflow" signature enumName block ;
+pureFlow    = "workflow" signature enumName [ arguments ] block ;
 block       = "{" { local | update | borrow | release | loop | check | branch | exhaustive | ret } "}" ;
 local       = ( "let" | "var" ) ID [ ":" ty ] "=" expr ;
 update      = "set" ID "=" expr ;
