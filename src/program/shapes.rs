@@ -81,6 +81,13 @@ impl Cursor<'_> {
     pub(super) fn data(&mut self, p: &Program, expected: &Type) -> Check<Value> {
         let at = self.cur();
         match expected {
+            Type::Domain(name) => {
+                self.expect(short(name))?;
+                self.expect("(")?;
+                let n = self.bound()?;
+                self.expect(")")?;
+                p.checked_domain(name, n, at.start)
+            }
             Type::Record(name) | Type::Applied(name, _) => {
                 if self.0.get(1).map(|t| t.text) != Some(short(name)) {
                     return Err(error(at, "ST120", format!("expected new {name}")));

@@ -292,10 +292,15 @@ impl<'a> Engine<'a> {
             Expr::Literal(x) => return Ok(x.clone()),
             Expr::Local(name) => return Ok(env[name].clone()),
             Expr::Field(base, key) => {
-                let Value::Record(r) = self.eval(base, env)? else {
-                    return Err(self.fault("expected record"));
+                return match self.eval(base, env)? {
+                    Value::Record(r) => Ok(r.fields[key].clone()),
+                    Value::Domain(_, n) if key == "value" => Ok(Int(n)),
+                    _ => Err(self.fault("invalid field")),
                 };
-                return Ok(r.fields[key].clone());
+            }
+            Expr::Domain(name, expr, at) => {
+                let Int(n) = self.eval(expr, env)? else { return Err(self.fault("expected Int")) };
+                return self.program.checked_domain(name, n, *at);
             }
             Expr::Satisfies(value, name, evidence, at) => {
                 let Int(n) = self.eval(value, env)? else { return Err(self.fault("expected Int")) };
@@ -374,11 +379,16 @@ impl<'a> Engine<'a> {
                     .ok_or_else(|| Diagnostic::new("ST202", at, at + 1, "integer overflow"));
             }
         }
-        Ok(Bool(match (op, a, b) {
-            ("<", Int(a), Int(b)) => a < b,
-            (">", Int(a), Int(b)) => a > b,
-            ("<=", Int(a), Int(b)) => a <= b,
-            (">=", Int(a), Int(b)) => a >= b,
+        let (a, b) = match (a, b) {
+            (Int(x), Int(y)) => (x, y),
+            (Value::Domain(first, x), Value::Domain(second, y)) if first == second => (x, y),
+            _ => return Err(self.fault("invalid comparison")),
+        };
+        Ok(Bool(match op {
+            "<" => a < b,
+            ">" => a > b,
+            "<=" => a <= b,
+            ">=" => a >= b,
             _ => return Err(self.fault("invalid comparison")),
         }))
     }

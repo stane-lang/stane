@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 852" width="1400" height="852" role="img" aria-labelledby="title desc">
 <title id="title">Stane language roadmap</title>
-<desc id="desc">Milestones one through thirty-one cover rules, typed agents, evaluation, review and single-use authority. Seven proposals begin with domain types and units. Copilot Studio and paired Ollama trials are still pending.</desc>
+<desc id="desc">The language preview includes M1 through M32. M33 through M38 are proposed. Live Copilot Studio and paired Ollama trials are pending.</desc>
 <defs>
   <linearGradient id="sky" x2=".96" y2=".25"><stop stop-color="#0b111e"/><stop offset="1" stop-color="#21304a"/></linearGradient>
   <linearGradient id="stone" x2=".35" y2="1"><stop stop-color="#c9d9ec"/><stop offset="1" stop-color="#596d8b"/></linearGradient>
@@ -42,10 +42,10 @@
   <circle cx="59" cy="241" r="9"/><circle cx="240" cy="215" r="9"/><circle cx="444" cy="227" r="9"/><circle cx="671" cy="186" r="9"/><circle cx="956" cy="134" r="12"/>
 </g>
 <circle cx="1337" cy="82" r="8" stroke="#fff" stroke-width="3" fill="#22314b"/>
-<g class="k"><text x="56" y="280">M01</text><text x="919" y="199">M31</text><text x="1347" y="54" text-anchor="end">M38</text></g>
+<g class="k"><text x="56" y="280">M01</text><text x="919" y="199">M32</text><text x="1347" y="54" text-anchor="end">M38</text></g>
 <path d="M55 364H1345 M748 315V753 M55 774H1345" stroke="#2c3950" stroke-width="2"/>
 <text x="55" y="340" class="k" style="fill:#81e3d1">IMPLEMENTED IN PREVIEW</text>
-<text x="794" y="340" class="k" style="fill:#bacbe6">PROPOSED</text>
+<text x="794" y="340" class="k" style="fill:#bacbe6">PREVIEW AND PROPOSALS</text>
 <text x="55" y="408" class="id">M01–07</text><text x="189" y="408" class="h">Language foundations</text>
 <text x="189" y="438" class="s">Typed decisions, tests and a local API</text>
 <text x="55" y="486" class="id">M08–16</text><text x="189" y="486" class="h">Agents and tools</text>
@@ -56,7 +56,7 @@
 <text x="189" y="672" class="s">Delegation, diagnostics and the desktop app</text>
 <text x="55" y="720" class="id">M29–31</text><text x="189" y="720" class="h">Linked applications</text>
 <text x="189" y="750" class="s">Branching and single-use permits</text>
-<text x="794" y="409" class="n">M32</text><text x="886" y="409" class="row">Domain types and units</text>
+<text x="794" y="409" class="id">M32</text><text x="886" y="409" class="row" style="fill:#81e3d1">✓ Domain types and units</text>
 <text x="794" y="463" class="n">M33</text><text x="886" y="463" class="row">Generics and collections</text>
 <text x="794" y="517" class="n">M34</text><text x="886" y="517" class="row">Information flow</text>
 <text x="794" y="571" class="n">M35</text><text x="886" y="571" class="row">Standard library</text>

@@ -148,7 +148,7 @@ impl Cursor<'_> {
     }
 
     pub(super) fn guard(&mut self, p: &mut Program, name: String, id: Token<'_>) -> Check<()> {
-        if p.functions.len() + p.templates.len() + p.enums.len() + p.types.len()
+        if p.domains.len() + p.functions.len() + p.templates.len() + p.enums.len() + p.types.len()
             + p.checks.len() + p.constraints.len() + p.tests.len() + 4 > 128 {
             return Err(error(id, "ST130", "guard requires space for its three generated types"));
         }
@@ -208,7 +208,7 @@ impl Cursor<'_> {
         // explicitly when the same field appears on both sides of a check.
         for (source, here, other) in [(&request, "Args", "Facts"), (&evidence, "Facts", "Args")] {
             for (key, ty) in &p.types[here] {
-                if !matches!(ty, Type::Text | Type::Int | Type::Bool)
+                if !matches!(ty, Type::Text | Type::Int | Type::Bool | Type::Domain(_))
                     || (p.sensitive.is_some() && *ty != Type::Bool) {
                     return Err(error(id, "ST190", "guard fields are scalar. Sensitive runs allow only Bool siblings"));
                 }

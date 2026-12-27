@@ -71,7 +71,7 @@ impl Type {
             Self::Optional(t) => format!("Option<{}>", t.label()),
             Self::Result(t, e) => format!("Result<{}, {}>", t.label(), e.label()),
             Self::Applied(n, args) => format!("{n}<{}>", args.iter().map(Type::label).collect::<Vec<_>>().join(", ")),
-            Self::Record(n) | Self::Enum(n) => n.clone(),
+            Self::Record(n) | Self::Enum(n) | Self::Domain(n) => n.clone(),
             Self::Parameter(_) => unreachable!("unresolved parameter in a concrete type"),
         }
     }

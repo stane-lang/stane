@@ -14,7 +14,7 @@ For a first program, use `stane "next"` and the [one-penny lesson](guides/contro
 
 | Profile | Where to start |
 | --- | --- |
-| Typed programs | [Decisions and native tests](#decision-engine) · [Calculations](#language-fundamentals) · [Local borrowing](#local-borrowing) · [Nested records and typed cases](#nested-records-and-typed-cases) · [Generic types and recovery](#generic-records-and-recovery) · [Pure built-ins](#pure-built-ins) |
+| Typed programs | [Decisions and native tests](#decision-engine) · [Calculations](#language-fundamentals) · [Units](#domain-types-and-units) · [Local borrowing](#local-borrowing) · [Nested records and typed cases](#nested-records-and-typed-cases) · [Generic types and recovery](#generic-records-and-recovery) · [Pure built-ins](#pure-built-ins) |
 | Guard applications | [Guards and sensitive fields](#guards-and-sensitive-fields) · [Scenarios, constraints and shared guards](#scenarios-constraints-and-shared-guards) · [Local modules](#executable-local-modules) |
 | Workflows | Managed programs · [Linked applications](#linked-applications) · [Typed agent tasks](#executable-agent-tasks) · Referral workflows · Standalone policies |
 | Design and history | [Proposed application language](grammar/language.ebnf) · Earlier contract syntax recognised under `stane "0.1"` |
@@ -156,7 +156,7 @@ The CLI command `syntax` compiles without asking agents. `init-demo` provisions 
 
 ### Executable typed programs
 
-A source whose first declaration is `type`, `enum`, `fn`, `constraint`, `test`, `module` or `import` selects [program.ebnf](grammar/program.ebnf). This profile runs today, including the [Decision Engine](#decision-engine). The [build queue](../tests/fixtures/programs/build/module.stane) and [invoice desk](../tests/fixtures/programs/invoices/module.stane) exercise it. The general task and package grammar in the surrounding chapters is a separate proposal.
+A source whose first declaration is `unit`, `type`, `enum`, `fn`, `constraint`, `test`, `module` or `import` selects [program.ebnf](grammar/program.ebnf). This profile runs today, including the [Decision Engine](#decision-engine). The [build queue](../tests/fixtures/programs/build/module.stane) and [invoice desk](../tests/fixtures/programs/invoices/module.stane) exercise it. The general task and package grammar in the surrounding chapters is a separate proposal.
 
 **Declarations.** Require the header `stane "next"`, at most 128 declarations and at least one function, workflow, guard or test. Count each test and scenario, each constraint, each library guard and its generated predicate per requirement. An application guard counts as its entry function and three generated types. Resolve references in declaration order. Named declarations share a single namespace. Test descriptions have their own namespace. The [shared lexer](../src/lexer.rs) supplies the source, string, identifier and comment rules. Reserve its keywords plus `type`, `workflow`, `tool`, `new`, `managed`, `policy`, `assert`, `perform`, `Int`, `Bool`, `Receipt`, `fn`, `enum`, `if`, `else`, `match`, `List`, `var`, `set`, `for`, `in`, `and`, `or` and `not`. M9 reserves `Option`, `Result`, `Some`, `None`, `Ok` and `Err` as ordinary identifiers. The last four may still appear as qualified variant labels. The words `limit`, `test`, `key`, `category`, `approve` and `review` are contextual.
 
@@ -311,6 +311,31 @@ A pattern's payload binding is immutable and visible only in its arm. It cannot 
 An `Err` describes a completed evaluation with a domain error. It does not catch an invalid input, failed assertion, arithmetic fault or resource limit. Likewise, an `Ok` or `Accept` has no authority to write. Managed entries still return `Receipt`. Pure decision workflows still return named enums. Use a pure `fn` to return an option or result directly.
 
 **Bounds.** Each checked type may expand to depth 12, counting the outer type as one, and at most 512 nodes. Count every type occurrence and each named enum label. Repeated fields count separately. CLI and managed rendering stop beyond 65,536 bytes. Typed host conversion has separate input and output budgets. See the [shape checker](../src/program/shapes.rs) and [limit tests](../tests/rich_types.rs).
+
+### Domain types and units
+
+In a typed program, `unit Pence` declares a distinct signed 64-bit integer type. `type Percentage = Int within 0..100` also checks an inclusive range. Either declaration can be exported by a module. Even two types with identical bounds are distinct.
+
+```stane
+stane "next"
+unit Pounds
+unit Pence
+type Percentage = Int within 0..100
+
+fn to_pence(amount: Pounds) -> Pence {
+    return Pence(amount.value * 100)
+}
+
+test "two pounds is two hundred pence" {
+    assert to_pence(Pounds(2)) == Pence(200)
+}
+```
+
+- Supply exactly one `Int` to a constructor. Use `.value` to extract it deliberately. Equal domains support equality and ordering. Arithmetic requires an explicit conversion to `Int` and follows the usual overflow rules. The programmer chooses the conversion factor.
+- An inverted range fails with `ST230`. A literal outside the bounds fails with `ST231`. A computed argument is checked when the constructor executes. A mixed comparison or an argument with the wrong type fails with `ST120`.
+- Give data files an explicit label such as `Pence(200)`. For the Rust API, use the fully qualified name from `Schema::Domain` in `Data::Domain { name, value }`. The decoder checks identity and bounds. An unlabelled integer is insufficient. Hosts with exhaustive matches must handle the new variants.
+- Ordinary guard request and fact fields can use domains. Library checks require the same declared type. The one-time sensitive screening still requires an `Int` and Boolean siblings.
+- The [units guide](guides/units.md) explains how to validate a conversion. A type cannot vouch for the accuracy of a label supplied by an external caller.
 
 ### Generic records and recovery
 
@@ -655,7 +680,7 @@ The broader task design also proposes `append` and `show`. Neither function is a
 
 ### Executable preview
 
-The [troubleshooting guide](guides/README.md#when-a-run-stops) covers common diagnostics. In the typed program compiler `ST140–142` cover modules, locks and archives. Guard contracts, authority, [local borrowing](#local-borrowing) and sensitive fields use `ST170–191`. Runtime limits and assertions use `ST200–203`. Constraint definitions and uses have `ST210–211` and shared guards have `ST220–221`.
+The [troubleshooting guide](guides/README.md#when-a-run-stops) covers common diagnostics. In the typed program compiler `ST140–142` cover modules, locks and archives. Guard contracts, authority, [local borrowing](#local-borrowing) and sensitive fields use `ST170–191`. Runtime limits and assertions use `ST200–203`. Constraint definitions and uses have `ST210–211` and shared guards have `ST220–221`. Integer domain declarations and bounds use `ST230–231`.
 
 ### Proposed extended diagnostics
 

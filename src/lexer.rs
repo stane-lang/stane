@@ -104,7 +104,7 @@ pub(crate) fn lex(source: &str, mut program: bool) -> Result<Vec<Token<'_>>, Dia
                     .count();
                 let word = &rest[..len];
                 // Keep punctuation and numeric limits of the earlier profiles intact.
-                if tokens.len() == 2 && matches!(word, "type" | "enum" | "fn" | "test" | "import" | "module" | "constraint" | "application") {
+                if tokens.len() == 2 && matches!(word, "unit" | "type" | "enum" | "fn" | "test" | "import" | "module" | "constraint" | "application") {
                     program = true;
                 }
                 (word_kind(word, start, program)?, len)

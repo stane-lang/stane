@@ -51,6 +51,46 @@ fn decide(p: &Program, input: &str) -> String {
 }
 
 #[test]
+fn shared_guard_domains_retain_their_declaring_module() {
+    use stane::program::{Data, EvalError};
+    let project = Project::new();
+    project.write("finance", r#"stane "next"
+        module finance
+        pub unit Pence
+        pub guard MatchLedger {
+            request { proposed: Pence }
+            facts { recorded: Pence }
+            require proposed is recorded else Reject(Mismatch)
+        }"#);
+    let app = r#"stane "next"
+        import finance::{Pence, MatchLedger}
+        type Args { proposed: Pence }
+        type Facts { recorded: Pence }
+        enum Reason { Mismatch }
+        fn echo(amount: Pence) -> Pence { return amount }
+        guard ReviewInvoice(request: Args) {
+            facts ledger: Facts from Register
+            use MatchLedger
+            permit Queue on localQueue once expires 60s
+            audit DecisionRecord
+        }
+        scenario "a different amount" {
+            request new Args { proposed: Pence(2) }
+            facts new Facts { recorded: Pence(1) }
+            approved true
+            expect Reject(Mismatch)
+        }"#;
+    let p = project.check(app);
+    assert!(p.run_scenarios().iter().all(|s| s.failure.is_none()));
+    let amount = |name: &str| Data::Domain { name: name.into(), value: 25 };
+    let expected = amount("finance::Pence");
+    assert_eq!(p.evaluate_data("echo", expected.clone()).unwrap(), expected);
+    assert!(matches!(p.evaluate_data("echo", amount("Pence")), Err(EvalError::Input(_))));
+    let shadow = app.replace("{Pence, MatchLedger}", "{MatchLedger} unit Pence");
+    project.reject(&shadow, "ST221");
+}
+
+#[test]
 fn one_shared_guard_keeps_authority_local_and_earlier_decisions_reproducible() {
     let project = Project::new();
     let invoice = project.write("invoice", INVOICE);

@@ -1,0 +1,44 @@
+stane "next"
+
+unit Pence
+type Percentage = Int within 0..100
+type Args { proposed: Pence, discount: Percentage }
+type Facts { recorded: Pence, maximumDiscount: Percentage }
+enum Reason { AmountMismatch, DiscountTooHigh, NeedsApproval }
+
+guard ReviewInvoice(request: Args) {
+    facts ledger: Facts from InvoiceRegister
+    require proposed is above Pence(0) and proposed is recorded else Reject(AmountMismatch)
+    require discount is at most maximumDiscount else Reject(DiscountTooHigh)
+    hold if not approved { reason NeedsApproval }
+    permit QueueReview on localQueue once expires 60s
+    audit DecisionRecord
+}
+
+scenario "the ledger agrees and approval is present" {
+    request new Args { proposed: Pence(18450), discount: Percentage(10) }
+    facts new Facts { recorded: Pence(18450), maximumDiscount: Percentage(10) }
+    approved true
+    expect Apply(QueueReview)
+}
+
+scenario "a one penny mismatch blocks the request" {
+    request new Args { proposed: Pence(18451), discount: Percentage(10) }
+    facts new Facts { recorded: Pence(18450), maximumDiscount: Percentage(10) }
+    approved true
+    expect Reject(AmountMismatch)
+}
+
+scenario "a valid percentage can still exceed the agreed discount" {
+    request new Args { proposed: Pence(18450), discount: Percentage(11) }
+    facts new Facts { recorded: Pence(18450), maximumDiscount: Percentage(10) }
+    approved true
+    expect Reject(DiscountTooHigh)
+}
+
+scenario "a matching request waits for approval" {
+    request new Args { proposed: Pence(18450), discount: Percentage(5) }
+    facts new Facts { recorded: Pence(18450), maximumDiscount: Percentage(10) }
+    approved false
+    expect Hold(NeedsApproval)
+}

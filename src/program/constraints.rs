@@ -52,7 +52,7 @@ impl Cursor<'_> {
         Ok(Constraint { minimum, maximum, equal })
     }
 
-    fn contract_fields(&mut self) -> Check<Symbols> {
+    fn contract_fields(&mut self, p: &Program) -> Check<Symbols> {
         let mut fields = Map::new();
         self.expect("{")?;
         loop {
@@ -62,7 +62,14 @@ impl Cursor<'_> {
             let ty = if self.take("Int") { Type::Int }
                 else if self.take("Bool") { Type::Bool }
                 else if self.take("Text") { Type::Text }
-                else { return Err(error(self.cur(), "ST220", "guard inputs must be Int, Bool or Text")); };
+                else {
+                    let at = self.cur();
+                    let name = p.resolve(self.name()?);
+                    if !p.domains.contains_key(&name) {
+                        return Err(error(at, "ST220", "guard inputs must be Int, Bool, Text or an integer domain"));
+                    }
+                    Type::Domain(name)
+                };
             if key == "approved" || fields.insert(key, ty).is_some() || fields.len() > 32 {
                 return Err(error(at, "ST220", "expected up to 32 distinct fields other than approved"));
             }
@@ -74,8 +81,8 @@ impl Cursor<'_> {
     pub(super) fn library_guard(&mut self, p: &mut Program, name: String) -> Check<()> {
         self.expect("{")?;
         let at = self.cur();
-        let args = if self.take("request") { self.contract_fields()? } else { Map::new() };
-        let facts = if self.take("facts") { self.contract_fields()? } else { Map::new() };
+        let args = if self.take("request") { self.contract_fields(p)? } else { Map::new() };
+        let facts = if self.take("facts") { self.contract_fields(p)? } else { Map::new() };
         if (args.is_empty() && facts.is_empty()) || args.keys().any(|key| facts.contains_key(key)) {
             return Err(error(at, "ST220", "declare distinct request and fact fields for this guard"));
         }
@@ -101,7 +108,7 @@ impl Cursor<'_> {
             // A dollar sign cannot occur in a source identifier. In particular, a
             // nested module called like this guard cannot replace a check.
             let key = format!("{name}::$check{}", rules.len() + 1);
-            if p.functions.len() + p.templates.len() + p.enums.len() + p.types.len()
+            if p.domains.len() + p.functions.len() + p.templates.len() + p.enums.len() + p.types.len()
                 + p.checks.len() + p.constraints.len() + p.tests.len() + 1 >= 128 {
                 return Err(error(at, "ST130", "too many declarations including guard checks"));
             }

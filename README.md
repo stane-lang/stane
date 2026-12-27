@@ -91,9 +91,9 @@ The examples here are small programs used to test the compiler and teach the syn
 
 ## Where we’re going
 
-[![Stane through M31, proposed features from M32 to M38 and live checks still outstanding.](docs/assets/roadmap.svg)](docs/ROADMAP.md)
+[![Stane through M32, proposed features from M33 to M38 and live checks still outstanding.](docs/assets/roadmap.svg)](docs/ROADMAP.md)
 
-Next on the [language roadmap](docs/ROADMAP.md) is a proposal for domain types and units. A compiler should be able to catch pounds passed to a rule that expects pence.
+[Try domain types](docs/guides/units.md) to catch a quote in pounds passed to a rule that expects pence. Next on the [language roadmap](docs/ROADMAP.md) are generic functions and enums.
 
 ## Help shape Stane
 

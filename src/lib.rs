@@ -84,7 +84,7 @@ fn parse(source: &[u8], enforce_edition: bool) -> Result<Source, Diagnostic> {
         return Err(Diagnostic::new("ST140", tokens[2].start, tokens[2].end,
             "use application::load to resolve a task and guard"));
     }
-    if tokens.get(2).is_some_and(|token| matches!(token.text, "type" | "enum" | "fn" | "test" | "import" | "module" | "constraint")) {
+    if tokens.get(2).is_some_and(|token| matches!(token.text, "unit" | "type" | "enum" | "fn" | "test" | "import" | "module" | "constraint")) {
         if tokens.iter().any(|token| token.text == "task") {
             return tasks::compile(source).map(Source::Task);
         }
