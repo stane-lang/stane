@@ -1,0 +1,20 @@
+stane "next"
+
+// A list of private notes also makes its length private.
+type Note { sensitive content: Text }
+type Ticket { number: Int, notes: List<Note> }
+type Summary { number: Int, sensitive noteCount: Int }
+
+fn summarise(ticket: Ticket) -> Summary {
+    return new Summary { number: ticket.number, noteCount: len(ticket.notes) }
+}
+
+test "count only, without copying the text" {
+    let note = new Note { content: "Synthetic note" }
+    let ticket = new Ticket { number: 12, notes: [note, note] }
+    let report = summarise(ticket)
+    assert report.number == 12
+    assert report.noteCount == 2
+}
+
+handoff summarise from CaseRegister to SupportDesk

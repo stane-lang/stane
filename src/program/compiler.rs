@@ -320,6 +320,13 @@ pub(super) fn declarations(
         if p.guard.is_some() {
             return Err(error(t, "ST180", "only tests or scenarios may follow a guard"));
         }
+        if c.take("handoff") {
+            if modular || task_prefix {
+                return Err(error(t, "ST340", "a handoff needs a stand-alone pure program"));
+            }
+            p.handoff = Some(handoff::check(c, p)?);
+            break;
+        }
         let public = library && c.take("pub");
         let t = c.cur();
         if library && !matches!(t.text, "unit" | "type" | "enum" | "fn" | "constraint" | "guard") {

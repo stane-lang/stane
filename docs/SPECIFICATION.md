@@ -14,7 +14,7 @@ For a first program, use `stane "next"` and the [one-penny lesson](guides/contro
 
 | Profile | Where to start |
 | --- | --- |
-| Typed programs | [Decisions and native tests](#decision-engine) · [Calculations](#language-fundamentals) · [Units](#domain-types-and-units) · [Generic functions](#generic-functions-and-enums) · [Local borrowing](#local-borrowing) · [Nested records and typed cases](#nested-records-and-typed-cases) · [Generic types and recovery](#generic-records-and-recovery) · [Pure built-ins](#pure-built-ins) |
+| Typed programs | [Decisions and native tests](#decision-engine) · [Calculations](#language-fundamentals) · [Units](#domain-types-and-units) · [Generic functions](#generic-functions-and-enums) · [Handoffs](#checked-handoffs) · [Local borrowing](#local-borrowing) · [Nested records and typed cases](#nested-records-and-typed-cases) · [Generic types and recovery](#generic-records-and-recovery) · [Pure built-ins](#pure-built-ins) |
 | Guard applications | [Guards and sensitive fields](#guards-and-sensitive-fields) · [Scenarios, constraints and shared guards](#scenarios-constraints-and-shared-guards) · [Local modules](#executable-local-modules) |
 | Workflows | Managed programs · [Linked applications](#linked-applications) · [Typed agent tasks](#executable-agent-tasks) · Referral workflows · Standalone policies |
 | Design and history | [Proposed application language](grammar/language.ebnf) · Earlier contract syntax recognised under `stane "0.1"` |
@@ -189,7 +189,7 @@ The executable syntax is in [program.ebnf](grammar/program.ebnf). The [compiler]
 3. In the short form, `permit OperationName on Destination once expires 60s` selects one operation. In the explicit form, bind `let approval = validate(request)`, optionally `borrow approval as view`, then `release view` for each read. Only the owner can be acquired. `acquire approval as writer` must be followed by `perform OperationName on Destination using writer once expires 60s`. No live readers, reused binding names, copied authority or repeated uses are allowed. Read views expose immutable facts. Neither validation nor acquisition creates a serialisable grant.
 4. Both forms end with `audit DecisionRecord`. Expiry is 1–300 whole seconds. Both the grant and evidence windows must fit that duration. `Apply(Operation)` is a decision the writer may further restrict. Only an independently approved exact action can create a queue entry.
 
-**Field metadata.** Prefix a field declaration with `sensitive`. Ordinary pure programs keep the original type and values. `Program::sensitive_fields()` returns declared record and field names in sorted order. `stane inspect --sensitive FILE` emits a JSON array of `record`, `field`, `sensitive` and `handling`. Handling is `label` for ordinary records and `single-check` in a guard. The former does not track derived copies or automatically redact output. Explicitly label each destination field. Managed workflows, tasks, the general server and the legacy policy writer cannot silently accept marked records.
+**Field metadata.** Prefix a field declaration with `sensitive`. Pure programs without a [checked handoff](#checked-handoffs) keep the original type and values. `Program::sensitive_fields()` returns declared record and field names in sorted order. `stane inspect --sensitive FILE` emits a JSON array of `record`, `field`, `sensitive` and `handling`. Handling is `label` for ordinary records, `single-check` in a guard and `handoff` in a route-checked file. Ordinary labels do not track derived copies or automatically redact output. Explicitly label each destination field. Managed workflows, tasks, the general server and the legacy policy writer cannot silently accept marked records.
 
 **Guarded input.** A marked guard permits one sensitive `Int` on `Args` or `Facts`. It must have a unique name, all public sibling fields must be Boolean, and no preceding functions or tests are allowed. The compiler removes the marked slot from public record construction, host schemas and expression lookup. A record with only that slot has a projected literal `new Facts {}` or `new Args {}`. The check after ordinary conditions must name the marked field exactly once. It includes a fixed predicate, `once for` followed by a nonblank single-line purpose up to 160 UTF-8 bytes and a typed failure branch. Supported predicates are `within L to H`, `is at least L` and `is at most H`. Bounds are inclusive signed integers. Both outcomes must leave at least two possible integers in the full type domain. This excludes direct equality but cannot guarantee privacy over a narrower real-world domain.
 
@@ -369,6 +369,28 @@ test "an empty list has no first item" {
 - Check each body at declaration time, including unused functions. Parameters are opaque. A body can pass through a `T` or use it in a collection. It cannot assume `T` has a particular field or supports arithmetic. The compiler checks every arm and requires exhaustive matching.
 - A function may refer only to earlier declarations. Generic calls use the same evaluation, iteration and call limits as other calls. The compiler tracks up to 128 distinct parameter-dependent type shapes per function, including those required by nested calls. Each instantiation must satisfy the existing depth and size limits after substitution.
 - Expose a concrete wrapper to a host or task. A generic function on its own has no concrete input schema. Data literals use the expected concrete type to interpret payloads. Type identity includes the declared enum and the ordered type arguments.
+
+### Checked handoffs
+
+A standalone typed program can end with one `handoff Function from Source to Destination`. The identifiers are case-sensitive. Choose a concrete pure function with one ordinary named record input and a named record result. All tests precede the handoff. No imports, agents, tools, workflows, guards or task prefixes are allowed. Helpers can use domains, bounded loops and generic types. The [guide](guides/flow.md) and [quote example](../examples/flow/quotes.stane) show the full path.
+
+```stane
+stane "next"
+type Reading { sensitive value: Int }
+type Summary { sensitive flagged: Bool }
+
+fn summarise(reading: Reading) -> Summary {
+    return new Summary { flagged: reading.value > 100 }
+}
+
+handoff summarise from Register to ReviewDesk
+```
+
+**Successful returns.** Only direct projections from the original input distinguish individual fields. The input record defines the classification. A sensitive input field or an input field containing a sensitive member is private. An annotation on a temporary record alone does not reclassify a public input. Aliases, calls, arithmetic, constructors, containers and recovery expressions join the sensitivity of their inputs. A private condition also marks returns under that choice, including later fallthrough. The entry must construct each returned record explicitly. Each result field that could depend on private input, or whose own type contains a sensitive member, must be marked `sensitive`. The compiler rejects an assertion controlled by sensitive data in the entry. Move loops and mutation into pure helpers with explicit inputs. The analysis can reject safe programs when it cannot separate their dependencies.
+
+**Host contract.** `Program::handoff()` exposes the declaration and `Program::handoff_signature()` gives both concrete record schemas. `Program::handoff_data(function, source, destination, input)` compares all three names before decoding. Obtain route identities from authenticated host connections. An agent-supplied name is insufficient. The Rust `Delivery` exposes `route()`, `data()` and top-level `sensitive_fields()`. Normal host evaluation and tracing are closed for the whole file. Native tests operate on fixtures. No transport or write is performed.
+
+The check covers private inputs in successful results. It cannot prevent disclosure through timing, errors or a missing result. Treat these as private too. It does not authenticate endpoints, encrypt data, erase memory or enforce host storage policy. Existing single-check guards keep their separate restrictions.
 
 ### Block syntax
 
@@ -704,7 +726,7 @@ The broader task design also proposes `append` and `show`. Neither function is a
 
 ### Executable preview
 
-The [troubleshooting guide](guides/README.md#when-a-run-stops) covers common diagnostics. In the typed program compiler `ST140–142` cover modules, locks and archives. Guard contracts, authority, [local borrowing](#local-borrowing) and sensitive fields use `ST170–191`. Runtime limits and assertions use `ST200–203`. Constraint definitions and uses have `ST210–211` and shared guards have `ST220–221`. Integer domain declarations and bounds use `ST230–231`.
+The [troubleshooting guide](guides/README.md#when-a-run-stops) covers common diagnostics. In the typed program compiler `ST140–142` cover modules, locks and archives. Guard contracts, authority, [local borrowing](#local-borrowing) and sensitive fields use `ST170–191`. Runtime limits and assertions use `ST200–203`. Constraint definitions and uses have `ST210–211` and shared guards have `ST220–221`. Integer domain declarations and bounds use `ST230–231`. Checked handoffs use `ST340` for unsupported forms, `ST341` for sensitive flows and `ST342` for route mismatch.
 
 ### Proposed extended diagnostics
 

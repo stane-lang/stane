@@ -1,0 +1,52 @@
+stane "next"
+
+// A buying team receives a batch of whole-pound quotes for one repair.
+// The reference may be public. The price and its derived result are private.
+unit Pounds
+unit Pence
+type Percentage = Int within 0..100
+type Batch { reference: Text, sensitive quotes: List<Pounds>, discount: Percentage }
+enum Selection<T> { Missing, Single(T), Duplicate }
+type Brief { reference: Text, sensitive payable: Selection<Pence> }
+
+fn select_one<T>(items: List<T>) -> Selection<T> {
+    if len(items) > 1 { return Selection<T>.Duplicate }
+    match at(items, 0) {
+        None => { return Selection<T>.Missing }
+        Some(item) => { return Selection<T>.Single(item) }
+    }
+}
+
+fn price(quotes: List<Pounds>, discount: Percentage) -> Selection<Pence> {
+    match select_one<Pounds>(quotes) {
+        Selection.Missing => { return Selection<Pence>.Missing }
+        Selection.Duplicate => { return Selection<Pence>.Duplicate }
+        Selection.Single(amount) => {
+            assert amount is at least Pounds(0)
+            // Each whole pound contributes 100 pence before the discount.
+            let payable = Pence(amount.value * (100 - discount.value))
+            return Selection<Pence>.Single(payable)
+        }
+    }
+}
+
+fn prepare(batch: Batch) -> Brief {
+    return new Brief {
+        reference: batch.reference,
+        payable: price(batch.quotes, batch.discount)
+    }
+}
+
+test "a single twelve pound quote with ten percent off is 1080 pence" {
+    let batch = new Batch { reference: "R17", quotes: [Pounds(12)], discount: Percentage(10) }
+    let result = prepare(batch)
+    assert result.reference == "R17"
+    assert result.payable == Selection<Pence>.Single(Pence(1080))
+}
+
+test "missing and duplicate quotes have no payable amount" {
+    assert price([], Percentage(0)) == Selection<Pence>.Missing
+    assert price([Pounds(1), Pounds(2)], Percentage(0)) == Selection<Pence>.Duplicate
+}
+
+handoff prepare from QuoteRegister to BuyingDesk

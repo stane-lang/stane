@@ -333,6 +333,9 @@ pub fn compile(source: &[u8]) -> Result<Task, Diagnostic> {
 pub(super) fn compile_tail(
     source: &[u8], tokens: &[Token<'_>], first: usize, p: Program,
 ) -> Result<Task, Diagnostic> {
+    if p.handoff().is_some() {
+        return Err(error(tokens[first], "ST340", "a handoff cannot be used as a task prefix"));
+    }
     if p.guard().is_some() || p.sensitive_fields().next().is_some() || !p.tools.is_empty() || p.workflows().next().is_some() || p.entry_test_count() > 0 {
         return Err(error(tokens[first], "ST130", "only types, enums and functions may precede agents"));
     }

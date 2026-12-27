@@ -112,6 +112,10 @@ impl Program {
         let f = self.unary(name).ok_or_else(|| EvalError::Program(
             Diagnostic::new("ST110", 0, 0, "expected a single-input pure entry"),
         ))?;
+        self.evaluate_unary(name, f, input)
+    }
+
+    pub(super) fn evaluate_unary(&self, name: &str, f: &Function, input: Data) -> Result<Data, EvalError> {
         let argument = self.import(input, &f.params[0].1, &mut Budget::new())
             .map_err(EvalError::Input)?;
         let value = Engine::new(self).call(name, vec![argument], 0)

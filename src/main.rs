@@ -364,7 +364,9 @@ fn main() -> ExitCode {
             return match module(Path::new(&args.next().unwrap())) {
                 Ok(p) => {
                     if labels {
-                        let handling = if p.guard().is_some() { "single-check" } else { "label" };
+                        let handling = if p.guard().is_some() { "single-check" }
+                            else if p.handoff().is_some() { "handoff" }
+                            else { "label" };
                         // Only compiler-checked identifiers appear in this JSON.
                         let fields = p.sensitive_fields().map(|(record, field)| format!(
                             r#"{{"record":"{record}","field":"{field}","sensitive":true,"handling":"{handling}"}}"#
