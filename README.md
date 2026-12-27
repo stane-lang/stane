@@ -19,7 +19,7 @@ I’ve set up **[stane-lang](https://github.com/stane-lang)** because I want to 
 
 Stane is a programming language for deciding what an AI agent is allowed to do. You define what the agent can propose, which facts to check and when to apply, hold or reject a request. The compiler and runtime are written in Rust.
 
-**Experimental preview** · [Learn Stane](docs/guides/README.md) · [Language reference](docs/SPECIFICATION.md) · [Roadmap](docs/ROADMAP.md) · [Contribute](CONTRIBUTING.md)
+**Experimental preview** · [Website](https://stane-lang.github.io/website/) · [Playground](https://stane-lang.github.io/website/#playground) · [Learn Stane](docs/guides/README.md) · [Language reference](docs/SPECIFICATION.md) · [Roadmap](docs/ROADMAP.md) · [Contribute](CONTRIBUTING.md)
 
 ![An agent proposes an issue category. A typed reply and a score check determine whether to route it, hold for review or reject malformed input.](docs/assets/stane-flow.gif)
 
