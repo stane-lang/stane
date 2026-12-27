@@ -56,6 +56,8 @@ impl Cursor<'_> {
             self.record_instance(p, name, depth)
         } else if p.enums.contains_key(&name) {
             Ok(Type::Enum(name))
+        } else if p.domains.contains_key(&name) {
+            Ok(Type::Domain(name))
         } else {
             Err(error(t, "ST120", format!("unknown type {name}")))
         }

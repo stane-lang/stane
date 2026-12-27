@@ -302,7 +302,7 @@ pub(super) fn declarations(
     let before = p.functions.len() + p.flows.len() + p.tests.len();
     while !c.end() {
         let t = c.cur();
-        if p.constraints.len() + p.checks.len() + p.types.len() + p.templates.len() + p.enums.len() + p.functions.len() + p.agents.len()
+        if p.domains.len() + p.constraints.len() + p.checks.len() + p.types.len() + p.templates.len() + p.enums.len() + p.functions.len() + p.agents.len()
             + p.tools.len() + p.flows.len() + p.tests.len() >= 128
         {
             return Err(error(t, "ST130", "at most 128 declarations including tests"));
@@ -322,13 +322,13 @@ pub(super) fn declarations(
         }
         let public = library && c.take("pub");
         let t = c.cur();
-        if library && !matches!(t.text, "type" | "enum" | "fn" | "constraint" | "guard") {
+        if library && !matches!(t.text, "unit" | "type" | "enum" | "fn" | "constraint" | "guard") {
             return Err(error(t, "ST140", "libraries may export pure definitions, constraints and guard checks"));
         }
         if modular && matches!(t.text, "agent" | "tool") {
             return Err(error(t, "ST140", "imports cannot grant an agent or tool"));
         }
-        if !matches!(t.text, "type" | "enum" | "fn" | "agent" | "tool" | "workflow" | "guard" | "constraint") {
+        if !matches!(t.text, "unit" | "type" | "enum" | "fn" | "agent" | "tool" | "workflow" | "guard" | "constraint") {
             return Err(error(t, "ST101", "expected a declaration, constraint, guard, test or scenario"));
         }
         c.take(t.text);
@@ -345,6 +345,12 @@ pub(super) fn declarations(
         if public { exports.insert(local.clone()); }
         p.scope.insert(local, name.clone());
         match t.text {
+            "unit" => {
+                p.domains.insert(name, (i64::MIN, i64::MAX));
+            }
+            "type" if c.take("=") => {
+                p.domains.insert(name, c.domain_bounds()?);
+            }
             "type" if c.take("<") => {
                 p.parameters = c.parameters(p)?;
                 let fields = c.fields(p, &name)?;

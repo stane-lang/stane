@@ -11,6 +11,8 @@ use std::sync::Arc;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Data {
     Int(i64),
+    /// The exact domain name from Schema, including its module if any.
+    Domain { name: String, value: i64 },
     Bool(bool),
     Text(String),
     Variant(String),
@@ -24,6 +26,8 @@ pub enum Data {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Schema {
     Int,
+    /// Both endpoints are inclusive. Units span the full signed Int range.
+    Domain { name: String, minimum: i64, maximum: i64 },
     Bool,
     Text,
     Enum { name: String, variants: Vec<String> },
@@ -51,6 +55,10 @@ impl Program {
     pub(super) fn schema(&self, ty: &Type) -> Schema {
         match ty {
             Type::Int => Schema::Int,
+            Type::Domain(name) => {
+                let (minimum, maximum) = self.domains[name];
+                Schema::Domain { name: name.clone(), minimum, maximum }
+            }
             Type::Bool => Schema::Bool,
             Type::Text => Schema::Text,
             Type::Optional(item) => Schema::Tagged {
@@ -91,7 +99,7 @@ impl Program {
 
     /// Run a pure entry with one checked host argument and a fresh evaluator.
     /// Each input and output has a separate 65,536-unit conversion budget:
-    /// one per value plus UTF-8 bytes in text, variant labels and field names.
+    /// one per value plus UTF-8 bytes in text, domain names, variants and field names.
     /// The evaluator's work and depth limits still apply independently.
     pub fn evaluate_data(&self, name: &str, input: Data) -> Result<Data, EvalError> {
         let f = self.unary(name).ok_or_else(|| EvalError::Program(
@@ -110,6 +118,13 @@ impl Program {
         budget.charge(1)?;
         match (data, ty) {
             (Data::Int(n), Type::Int) => Ok(Value::Int(n)),
+            (Data::Domain { name, value }, Type::Domain(expected)) => {
+                budget.charge(name.len())?;
+                if &name != expected {
+                    return Err(Diagnostic::new("ST120", 0, 0, "wrong integer domain"));
+                }
+                self.checked_domain(expected, value, 0)
+            }
             (Data::Bool(b), Type::Bool) => Ok(Value::Bool(b)),
             (Data::Text(s), Type::Text) => {
                 if s.len() > 1024 {
@@ -186,6 +201,10 @@ fn export(program: &Program, value: &Value, budget: &mut Budget) -> Check<Data> 
     budget.charge(1)?;
     match value {
         Value::Int(n) => Ok(Data::Int(*n)),
+        Value::Domain(name, value) => {
+            budget.charge(name.len())?;
+            Ok(Data::Domain { name: name.clone(), value: *value })
+        }
         Value::Bool(b) => Ok(Data::Bool(*b)),
         Value::Text(s) => {
             budget.charge(s.len())?;

@@ -54,6 +54,7 @@ pub(super) fn label(value: &Value) -> String {
         Value::Tagged(_, case, _) => case.clone(),
         Value::Text(_) => "Text".to_owned(),
         Value::Int(_) => "Int".to_owned(),
+        Value::Domain(name, _) => short(name).to_owned(),
         Value::Bool(_) => "Bool".to_owned(),
         Value::List(..) => "List".to_owned(),
         Value::Record(r) => r.ty.record_label().to_owned(),
@@ -75,6 +76,12 @@ impl Program {
         for (owner, names) in &self.exports {
             let names = names.iter().map(String::as_str).collect::<Vec<_>>().join(", ");
             let _ = writeln!(report, "module {owner} exports {names}");
+        }
+        for (name, (low, high)) in &self.domains {
+            if let Some((owner, key)) = name.rsplit_once("::") {
+                if !self.exports.get(owner).is_some_and(|names| names.contains(key)) { continue; }
+            }
+            let _ = writeln!(report, "domain {name} within {low}..{high}");
         }
         for (name, rule) in &self.constraints {
             if let Some((owner, key)) = name.rsplit_once("::") {

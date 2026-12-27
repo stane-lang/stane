@@ -183,6 +183,13 @@ impl Expression<'_> {
             (actual, Expr::Recover(Box::new(attempt), Box::new(fallback), t.start))
         } else if builtins::known(t.text) && c.0.get(1).is_some_and(|n| n.text == "(") {
             self.builtin(c, depth)?
+        } else if t.kind == Kind::Ident && c.0.get(1).is_some_and(|n| n.text == "(")
+            && self.program.domains.contains_key(&self.program.resolve(t.text.into())) {
+            let name = self.program.resolve(c.name()?);
+            c.expect("(")?;
+            let (ty, expr) = self.parse(c, 1, depth + 1, Some(&Type::Int))?;
+            c.expect(")")?;
+            self.program.domain_expr(t, name, ty, expr)?
         } else if t.kind == Kind::Ident {
             let name = c.name()?;
             if c.take("(") {
@@ -229,6 +236,11 @@ impl Expression<'_> {
             }
             self.remaining -= 1;
             let field = c.name()?;
+            if matches!(ty, Type::Domain(_)) && field == "value" {
+                left = Expr::Field(Box::new(left), field);
+                ty = Type::Int;
+                continue;
+            }
             if !matches!(ty, Type::Record(_) | Type::Applied(..)) {
                 return Err(error(at, "ST120", "field selection needs a record"));
             }
@@ -293,9 +305,14 @@ impl Expression<'_> {
             let valid = match op {
                 "&&" | "||" => ty == Type::Bool,
                 "==" | "!=" => true,
+                "<" | ">" | "<=" | ">=" => matches!(ty, Type::Int | Type::Domain(_)),
                 _ => ty == Type::Int,
             };
             if ty != rhs || !valid {
+                if matches!(ty, Type::Domain(_)) || matches!(rhs, Type::Domain(_)) {
+                    return Err(error(token, "ST120", format!(
+                        "incompatible operands {} and {} for {}", ty.label(), rhs.label(), token.text)));
+                }
                 return Err(error(token, "ST120", format!("incompatible operands for {}", token.text)));
             }
             left = Expr::Binary(op, Box::new(left), Box::new(right), token.start);

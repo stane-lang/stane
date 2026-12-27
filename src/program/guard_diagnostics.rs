@@ -238,7 +238,7 @@ impl Reads {
     fn resolve(&mut self, p: &Program, expr: &mut Expr, names: &Map<String>) {
         if let Some(key) = binding(expr, names) {
             if let Some(field) = key.strip_prefix("$proposal.facts.") {
-                self.used.insert(field.into());
+                self.used.insert(field.strip_suffix(".value").unwrap_or(field).into());
             }
             *expr = Expr::Local(key);
             return;
@@ -247,7 +247,7 @@ impl Reads {
             Expr::Local(_) | Expr::Literal(_) => {}
             Expr::Field(inner, _) | Expr::Not(inner) | Expr::Tag(_, _, inner) =>
                 self.resolve(p, inner, names),
-            Expr::Neg(inner, at) => {
+            Expr::Neg(inner, at) | Expr::Domain(_, inner, at) => {
                 *at = 0;
                 self.resolve(p, inner, names);
             }
@@ -370,8 +370,8 @@ impl Bound {
             }
             Expr::Binary(op, a, b, _) => {
                 let (key, value, comparison) = match (a.as_ref(), b.as_ref()) {
-                    (Expr::Local(k), Expr::Literal(Value::Int(n))) => (k, i128::from(*n), *op),
-                    (Expr::Literal(Value::Int(n)), Expr::Local(k)) => (k, i128::from(*n), match *op {
+                    (Expr::Local(k), Expr::Literal(Value::Int(n) | Value::Domain(_, n))) => (k, i128::from(*n), *op),
+                    (Expr::Literal(Value::Int(n) | Value::Domain(_, n)), Expr::Local(k)) => (k, i128::from(*n), match *op {
                         "<" => ">", ">" => "<", "<=" => ">=", ">=" => "<=", other => other,
                     }),
                     _ => return false,

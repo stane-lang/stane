@@ -1,0 +1,28 @@
+stane "next"
+
+unit Pounds
+unit Pence
+type Percentage = Int within 0..100
+
+// The conversion factor is a visible policy choice.
+fn to_pence(amount: Pounds) -> Pence {
+    return Pence(amount.value * 100)
+}
+
+fn discount(amount: Pence, rate: Percentage) -> Pence {
+    // Whole pence only. Integer division rounds towards zero.
+    return Pence(amount.value * rate.value / 100)
+}
+
+fn rate_from_int(n: Int) -> Percentage {
+    return Percentage(n)
+}
+
+test "a quarter of twelve pounds is three pounds" {
+    assert discount(to_pence(Pounds(12)), Percentage(25)) is Pence(300)
+}
+
+test "both ends of the range are valid" {
+    assert discount(Pence(99), rate_from_int(0)) is Pence(0)
+    assert discount(Pence(99), rate_from_int(100)) is Pence(99)
+}

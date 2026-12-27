@@ -19,6 +19,7 @@ You can also use `cargo run --quiet --locked --offline --` in place of `stane`.
 2. [Fundamentals](fundamentals.md) · [Types](types.md) · [Collections](collections.md) · [Modules](modules.md)
 3. [Guards](guards.md) · [Borrowing](borrowing.md) · [Agent tasks](orchestration.md)
 4. [Applications](applications.md) · [Branching](branching.md) · [Guard diagnostics](guard-diagnostics.md) · [CLI tools](tools.md)
+5. [Domain types and units](units.md)
 
 All examples run with invented data. Server adapters, the desktop viewer and live connectors are separate from this language distribution.
 

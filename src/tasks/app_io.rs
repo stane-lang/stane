@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 pub fn is_task(bytes: &[u8]) -> bool {
     crate::source_tokens(bytes, true).is_ok_and(|tokens| {
-        tokens.get(2).is_some_and(|t| matches!(t.text, "import" | "type" | "enum" | "fn" | "constraint"))
+        tokens.get(2).is_some_and(|t| matches!(t.text, "unit" | "import" | "type" | "enum" | "fn" | "constraint"))
             && tokens.iter().any(|t| t.text == "task")
     })
 }

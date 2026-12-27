@@ -1,22 +1,24 @@
 program     = "stane" STR ( library | application | agentTask | guardFile | linkedApp ) EOF ;
 library     = "module" path { import } libraryItem { libraryItem } ;
-libraryItem = [ "pub" ] ( record | enumeration | function | constraint ) | libraryGuard | test ;
+libraryItem = [ "pub" ] ( domain | record | enumeration | function | constraint ) | libraryGuard | test ;
 application = { import } { definition } entry { definition | entry } ;
 path        = segment { ":" ":" segment } ;
 segment     = LOWER_NAME ;
 import      = "import" path ":" ":" "{" ID { "," ID } "}" ;
-definition  = record | enumeration | constraint | agent | tool ;
+definition  = domain | record | enumeration | constraint | agent | tool ;
 entry       = function | pureFlow | managedFlow | test ;
 parameters  = "<" ID { "," ID } ">" ;
 arguments   = "<" ty { "," ty } ">" ;
+domain      = "unit" ID | "type" ID "=" "Int" "within" bound "." "." bound ;
 record      = "type" ID [ parameters ] "{" field { "," field } "}" ;
 field       = [ "sensitive" ] ID ":" ty ;
 enumeration = "enum" ID "{" case { "," case } [ "," ] "}" ;
 case        = ID [ "(" ty ")" ] ;
-scalar      = "Text" | "Int" | "Bool" ;
+scalar      = "Text" | "Int" | "Bool" | domainName ;
+domainName  = ID ;
 enumName    = ID ;
 recordName  = ID ;
-ty          = scalar | ID [ arguments ] | option | result | "List" "<" ty ">" ;
+ty          = "Text" | "Int" | "Bool" | ID [ arguments ] | option | result | "List" "<" ty ">" ;
 option      = "Option" "<" ty ">" ;
 result      = "Result" "<" ty "," ty ">" ;
 tag         = enumName "." ID | "Some" | "None" | "Ok" | "Err" ;
@@ -66,7 +68,7 @@ requirement = "require" expr otherwise ;
 
 (* An application guard needs scalar Args and Facts records and a Reason enum
    with no payloads. It defines Proposal, Operation and Decision for tests. *)
-guardFile   = { import } { record | enumeration | function | constraint | test }
+guardFile   = { import } { domain | record | enumeration | function | constraint | test }
               guard { test | scenario } ;
 scenario    = "scenario" STR "{" "request" data "facts" data "approved" boolean
               [ "passed" boolean ] "expect" outcome "(" ID ")" "}" ;
@@ -130,10 +132,10 @@ pair        = ID ":" item ;
 approvals   = approval { approval } EOF ;
 approval    = "approve" ID ID data "review" STR ;
 eval        = [ item ] EOF ;
-item        = data | literal | dataList ;
+item        = data | literal | dataList | domainName "(" bound ")" ;
 dataList    = "[" [ item { "," item } ] "]" ;
 
-agentTask   = { import } { record | enumeration | function | constraint } binding { binding }
+agentTask   = { import } { domain | record | enumeration | function | constraint } binding { binding }
               { "child" taskBody } "task" taskBody [ mock ] ;
 taskBody    = ID "(" param ")" "->" ty "{" "allow" "{"
               permission { "," permission } "}" budget

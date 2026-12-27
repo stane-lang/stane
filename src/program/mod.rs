@@ -8,6 +8,7 @@ pub use guard_diagnostics::{GuardLocation, GuardWarning, OutcomeCoverage};
 mod scenarios;
 pub use scenarios::ScenarioResult;
 mod constraints;
+mod domains;
 pub use guards::{Guard, Screening};
 mod modules;
 mod generic;
@@ -44,6 +45,7 @@ type Values = Map<Value>;
 enum Type {
     Text,
     Int,
+    Domain(String),
     Bool,
     Enum(String),
     Record(String),
@@ -58,6 +60,7 @@ enum Type {
 enum Value {
     Text(String),
     Int(i64),
+    Domain(String, i64),
     Bool(bool),
     Variant(String, String),
     Tagged(Type, String, Option<Arc<Value>>),
@@ -72,6 +75,7 @@ impl Value {
         match self {
             Self::Text(_) => Type::Text,
             Self::Int(_) => Type::Int,
+            Self::Domain(name, _) => Type::Domain(name.clone()),
             Self::Bool(_) => Type::Bool,
             Self::Variant(name, _) => Type::Enum(name.clone()),
             Self::Tagged(ty, _, _) => ty.clone(),
@@ -105,6 +109,7 @@ impl Value {
                 out.push('"');
             }
             Self::Int(n) => out.push_str(&n.to_string()),
+            Self::Domain(name, n) => out.push_str(&format!("{}({n})", short(name))),
             Self::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
             Self::Variant(name, variant) => out.push_str(&format!("{}.{variant}", short(name))),
             Self::Tagged(ty, label, payload) => {
@@ -174,6 +179,7 @@ enum Expr {
     Field(Box<Expr>, String),
     Call(String, Vec<Expr>, usize),
     Builtin(String, Vec<Expr>, usize),
+    Domain(String, Box<Expr>, usize),
     Tag(Type, String, Box<Expr>),
     Construct(Make),
     List(Type, Vec<Expr>),
@@ -266,6 +272,7 @@ pub struct Program {
     guard: Option<Guard>,
     guard_sites: guard_diagnostics::Sites,
     constraints: Map<constraints::Constraint>,
+    domains: Map<(i64, i64)>,
     checks: Map<constraints::Checks>,
     // An ephemeral input has no entry in the public record layout.
     sensitive: Option<(String, String)>,
