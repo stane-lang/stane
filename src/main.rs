@@ -529,10 +529,16 @@ fn main() -> ExitCode {
                 "{name}: syntax OK (Stane next policy {} revision {})",
                 policy.name, policy.revision
             ),
-            Ok(Source::Application(app)) => println!(
-                "{name}: application {} | {} -> {} -> {} | {} scenarios",
-                app.name(), app.task().name(), app.guard().name, app.guard().operation, app.scenario_count()
-            ),
+            Ok(Source::Application(app)) => {
+                let guard = app.guard();
+                let route = if let Some(handoff) = app.handoff() {
+                    format!("{} -> {} -> {} -> {} on {}", app.task().name(), handoff.function,
+                        guard.name, guard.operation, guard.destination)
+                } else {
+                    format!("{} -> {} -> {}", app.task().name(), guard.name, guard.operation)
+                };
+                println!("{name}: application {} | {route} | {} scenarios", app.name(), app.scenario_count());
+            }
             Ok(Source::Task(t)) => println!(
                 "{name}: syntax OK (Stane next task {}, {} calls)", t.name(), t.call_count()
             ),
