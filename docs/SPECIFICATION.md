@@ -422,9 +422,24 @@ Load each dependency once per component graph. A linked application loads the ta
 
 `program::compile` and `check_source` remain byte-only. Use `program::load` for an importing file. Pure programs, guard applications and file-based agent tasks support imports. Use `tasks::load` or `application::load` for these entries. Legacy managed workflows still use self-contained source. To install a guard with dependencies the Linux writer verifies the lock and preserves the reviewed source graph. `program::archive` captures the application and imports. `program::compile_archive` validates the package without reading current files. Invalid archives can report `ST142`. There is no remote registry or automatic trust in an agent-supplied lock.
 
+### Local packages
+
+M38 adds an offline [package workflow](guides/packages.md) for typed pure programs, libraries and guards. The package name is a portable lower-case module component matching the stem of `NAME.stane`. Place a UTF-8 manifest of at most 32 KiB beside it as `NAME.stane.package`. Start with `package NAME X.Y.Z`. Follow with one `dependency MODULE X.Y.Z` line per reachable import, including transitive imports, in lexical module order. Each version component is a decimal unsigned 32-bit integer in its shortest form. There is no version resolution.
+
+| Command | Contract |
+| --- | --- |
+| `stane package inspect ENTRY` | Verify the existing import lock and manifest. Show versions and the permissions implied by the checked program. |
+| `stane package pin ENTRY NEW_PIN` | Create a new review candidate binding the manifest, entry, exact dependency snapshot and permission inventory. The pin contains source bytes. Protect it like the source. |
+| `stane package verify ENTRY PIN` | Compare with a separately trusted pin. Refuse a changed package even if the distributor also refreshed its import lock. |
+| `stane package install ENTRY PIN NEW_DIR` | Verify before installation. Copy only the reviewed graph, lock where needed, manifest and entry into a new directory under an operator-controlled parent. |
+
+The permission inventory describes requests such as reading register facts, screening an input or requesting a named write at a destination with a time limit. It grants no authority. Installation runs no package code. Keep the reviewed pin independent of the distributor and verify installed sources before use. Ordinary module loading continues to enforce the dependency lock. It does not automatically consult the package pin.
+
+Invalid package declarations use `ST143`, changed bytes or versions use `ST144` and permission changes use `ST145`. Source, type or import-lock errors can stop verification earlier. Existing programs can continue to use local modules without a manifest.
+
 ### Proposed distribution model
 
-The older `use` grammar in [language.ebnf](grammar/language.ebnf) belongs to the proposed application edition. Versioned distribution and approved package inventories remain open. The current executable grammar is [program.ebnf](grammar/program.ebnf).
+The older `use` grammar in [language.ebnf](grammar/language.ebnf) belongs to the proposed application edition. Remote registries and automatic dependency resolution remain open. The current executable grammar is [program.ebnf](grammar/program.ebnf).
 
 ## 5. Types and values
 

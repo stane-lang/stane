@@ -338,12 +338,34 @@ fn server(args: impl Iterator<Item = std::ffi::OsString>) -> ExitCode {
     ExitCode::from(2)
 }
 
+const PACKAGE_USAGE: &str = "       stane package inspect ENTRY\n       stane package pin ENTRY NEW_PIN\n       stane package verify ENTRY PIN\n       stane package install ENTRY PIN NEW_DIR";
+
+fn package(mut args: impl Iterator<Item = std::ffi::OsString>) -> ExitCode {
+    let mode = args.next();
+    let paths = args.map(PathBuf::from).collect::<Vec<_>>();
+    let result = match (mode.as_deref().and_then(|s| s.to_str()), paths.as_slice()) {
+        (Some("inspect"), [entry]) => program::package::inspect(entry),
+        (Some("pin"), [entry, pin]) => program::package::pin(entry, pin),
+        (Some("verify"), [entry, pin]) => program::package::verify(entry, pin),
+        (Some("install"), [entry, pin, dir]) => program::package::install(entry, pin, dir),
+        _ => {
+            eprintln!("{PACKAGE_USAGE}");
+            return ExitCode::from(2);
+        }
+    };
+    match result {
+        Ok(report) => { print!("{report}"); ExitCode::SUCCESS }
+        Err(message) => { eprintln!("{message}"); ExitCode::from(2) }
+    }
+}
+
 fn main() -> ExitCode {
     let mut args = env::args_os().skip(1);
     let command = args.next();
     match command.as_deref().and_then(|s| s.to_str()) {
         Some("--help" | "-h") => {
             println!("{USAGE}\nCheck, eval and test never dispatch tools. Managed runs use a local test directory.");
+            println!("{PACKAGE_USAGE}");
             return ExitCode::SUCCESS;
         }
         Some(mode @ ("lint" | "coverage")) => {
@@ -416,6 +438,7 @@ fn main() -> ExitCode {
                 }
             };
         }
+        Some("package") => return package(args),
         Some("lock") if args.len() == 1 => {
             let path = args.next().unwrap();
             let path = Path::new(&path);
