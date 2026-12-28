@@ -32,25 +32,29 @@ fn issue(path: &str, line: usize, column: usize, code: &str, message: &str) -> S
     )
 }
 
-// program::load reports "file:line:column: STxxx ..." or "file: ST141 ...".
-// Split the numeric suffix from the right so Windows drive names survive.
+// A link error can refer to the whole application and start with the code.
+// Prefer an explicit location and split its numeric suffix from the right
+// so Windows drive names survive.
 fn module_issue(path: &str, report: &str) -> String {
-    if let Some((location, rest)) = report.split_once(": ST") {
-        if let Some((number, message)) = rest.split_once(' ') {
-            if number.len() == 3 && number.bytes().all(|b| b.is_ascii_digit()) {
-                let code = format!("ST{number}");
-                if let Some((prefix, col)) = location.rsplit_once(':') {
-                    if let Some((file, row)) = prefix.rsplit_once(':') {
-                        if let (Ok(line), Ok(column)) = (row.parse(), col.parse()) {
-                            return issue(file, line, column, &code, message);
-                        }
-                    }
-                }
-                return issue(location, 1, 1, &code, message);
+    let (location, body) = match report.split_once(": ST") {
+        Some((file, rest)) => (Some(file), rest),
+        None => (None, report.strip_prefix("ST").unwrap_or_default()),
+    };
+    let Some((number, message)) = body.split_once(' ').filter(|(number, _)| {
+        number.len() == 3 && number.bytes().all(|b| b.is_ascii_digit())
+    }) else {
+        return issue(path, 1, 1, "ST140", report);
+    };
+    let code = format!("ST{number}");
+    let Some(location) = location else { return issue(path, 1, 1, &code, message) };
+    if let Some((prefix, col)) = location.rsplit_once(':') {
+        if let Some((file, row)) = prefix.rsplit_once(':') {
+            if let (Ok(line), Ok(column)) = (row.parse(), col.parse()) {
+                return issue(file, line, column, &code, message);
             }
         }
     }
-    issue(path, 1, 1, "ST140", report)
+    issue(location, 1, 1, &code, message)
 }
 
 /// Check one source file without executing its entry, native tests or agents.

@@ -1,0 +1,39 @@
+stane "next"
+
+// The repairs team only offers the slot held in the booking register.
+type Args { requestedDay: Text }
+type Facts { availableDay: Text }
+enum Reason { Unavailable, NeedsApproval }
+
+fn matches_slot(day: Text, available: Text) -> Bool {
+    return nonempty(day) and day is available
+}
+
+guard BookRepair(request: Args) {
+    facts register: Facts from BookingRegister
+    require matches_slot(requestedDay, availableDay) else Reject(Unavailable)
+    hold if not approved { reason NeedsApproval }
+    permit BookVisit on bookingQueue once expires 60s
+    audit DecisionRecord
+}
+
+scenario "approval cannot open a different day" {
+    request new Args { requestedDay: "2027-01-05" }
+    facts new Facts { availableDay: "2027-01-04" }
+    approved true
+    expect Reject(Unavailable)
+}
+
+scenario "wait for approval on the available day" {
+    request new Args { requestedDay: "2027-01-04" }
+    facts new Facts { availableDay: "2027-01-04" }
+    approved false
+    expect Hold(NeedsApproval)
+}
+
+scenario "book the approved slot" {
+    request new Args { requestedDay: "2027-01-04" }
+    facts new Facts { availableDay: "2027-01-04" }
+    approved true
+    expect Apply(BookVisit)
+}

@@ -1,0 +1,2 @@
+stane "next"
+fn answer() -> Int { let label = "🪨" return true }

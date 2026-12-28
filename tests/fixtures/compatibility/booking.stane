@@ -1,0 +1,18 @@
+stane "next"
+
+// The repairs team only offers the slot held in the booking register.
+type Args { requestedDay: Text }
+type Facts { availableDay: Text }
+enum Reason { Unavailable, NeedsApproval }
+
+fn is_valid_date(day: Text, available: Text) -> Bool {
+    return nonempty(day) and day is available
+}
+
+guard BookRepair(request: Args) {
+    facts register: Facts from BookingRegister
+    require is_valid_date(requestedDay, availableDay) else Reject(Unavailable)
+    hold if not approved { reason NeedsApproval }
+    permit BookVisit on bookingQueue once expires 60s
+    audit DecisionRecord
+}

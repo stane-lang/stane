@@ -50,6 +50,8 @@ Runtime, compiler and CLI changes belong in Rust. Write language examples and sc
 
 ## Keep the history easy to review
 
+For changes to syntax, diagnostics, decisions or Rust interfaces, follow the [compatibility policy](docs/COMPATIBILITY.md). Show the previous behaviour, the candidate result and any migration. Keep the old input in the review. Changing a snapshot to make CI pass can hide a newly permitted action.
+
 1. Open a focused issue before changing syntax, authority or compatibility. For a small correction, a pull request is enough.
 2. Branch from the current default branch. Use a short name such as `fix/duplicate-visit`. Make each commit describe one change in plain English, for example `Reject a second inspection when a visit is already queued`.
 3. Keep tests with the change they protect. Remove debugging output and combine abandoned attempts on your own branch before review. Preserve authorship and avoid rewriting shared history.

@@ -53,6 +53,20 @@ jobs:
           cargo run --quiet --locked --offline -- scenario examples/controls
           cargo run --quiet --locked --offline -- scenario tests/fixtures/applications/{invoices,repairs,releases}/main.stane
           cargo run --quiet --locked --offline -- scenario tests/fixtures/source.stane
+      - name: Fetch frozen M34 examples and locks
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: 9a9b3ca4b909b1ef234f68d9877e168f3f56de1f
+          path: compatibility-baseline
+          sparse-checkout: |
+            examples
+            tests/fixtures
+          persist-credentials: false
+      - name: Replay previous programs with the candidate compiler and host API
+        env:
+          RUSTUP_TOOLCHAIN: ${{ matrix.rust }}
+          STANE_COMPAT_ROOT: ${{ github.workspace }}/compatibility-baseline
+        run: cargo test --locked --offline --test compatibility --test compatibility_host
 
   review:
     needs: [source-review, language]
@@ -77,7 +91,7 @@ jobs:
           test ! -e .git
           test -s LICENSE-MIT
           test -s LICENSE-APACHE
-          cargo test --locked --offline --test control_guides --test applications
+          cargo test --locked --offline --test control_guides --test applications --test compatibility --test compatibility_host
           candidate=$(sha256sum ../stane.tar.gz | cut -d ' ' -f1)
           printf 'new Proposal { args: new Args { archiveHash: "%s" }, facts: new Facts { scanned: %s, checksPassed: %s, testedHash: "%s" }, approved: false }\n' \
             "$candidate" "$SCANNED" "$CHECKED" "$tested" > "$RUNNER_TEMP/proposal.txt"

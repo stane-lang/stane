@@ -86,6 +86,7 @@ cargo run --locked --offline -- scenario tests/fixtures/applications/repairs/mai
 | Runtime and standard library | [Evaluator](src/program/engine.rs) · [Built-ins](src/program/builtins.rs) · [Task execution](src/tasks/mod.rs) |
 | Command line | [CLI](src/main.rs) · [Guide](docs/guides/tools.md) |
 | Specification | [Language reference](docs/SPECIFICATION.md) · [Grammar](docs/grammar/program.ebnf) · [Conformance tests](tests) |
+| Upgrades | [Migrate a booking rule](docs/guides/upgrading.md) · [Compatibility policy](docs/COMPATIBILITY.md) |
 
 The examples here are small programs used to test the compiler and teach the syntax. The [organisation profile](https://github.com/stane-lang) describes the separate work on the website, integrations, editor tooling and reference applications.
 

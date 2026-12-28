@@ -1,0 +1,2 @@
+stane "future"
+fn answer() -> Int { return 42 }
