@@ -726,6 +726,8 @@ The broader task design also proposes `append` and `show`. Neither function is a
 
 ### Executable preview
 
+The [stdio language server](guides/editor.md) checks a full document using the same compiler as `stane diagnostics`. The CLI emits one-based Unicode scalar positions. LSP reports zero-based UTF-16 positions. An entry uses saved dependencies and checked locks. A library edit can be previewed against an open entry's verified graph in memory. Navigation covers top-level declarations and explicit public imports. A previous verified graph can supply suggestions during an incomplete edit. Suggestions confer no approval and checking never updates a lock or executes an agent.
+
 The [troubleshooting guide](guides/README.md#when-a-run-stops) covers common diagnostics. In the typed program compiler `ST140–142` cover modules, locks and archives. Guard contracts, authority, [local borrowing](#local-borrowing) and sensitive fields use `ST170–191`. Runtime limits and assertions use `ST200–203`. Constraint definitions and uses have `ST210–211` and shared guards have `ST220–221`. Integer domain declarations and bounds use `ST230–231`. Checked handoffs use `ST340` for unsupported forms, `ST341` for sensitive flows and `ST342` for route mismatch.
 
 ### Proposed extended diagnostics
