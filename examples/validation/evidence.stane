@@ -1,0 +1,60 @@
+stane "next"
+
+// The register supplies the document name, expiry date and decision time.
+// Evidence expires at the start of its expiry date in UTC.
+type Args { document: Text }
+type Facts { registeredName: Text, expiryDate: Text, checkedAt: Text }
+enum Reason { WrongDocument, InvalidExpiry, InvalidClock, Expired, NeedsApproval }
+
+guard ReviewEvidence(request: Args) {
+    facts registry: Facts from EvidenceRegister
+    require document is registeredName and ends_with(document, ".pdf") else Reject(WrongDocument)
+    require is_valid_date(expiryDate) else Hold(InvalidExpiry)
+    require is_valid_timestamp(checkedAt) else Hold(InvalidClock)
+    require recover(timestamp_before(checkedAt, join(expiryDate, "T00:00:00Z")), false) else Reject(Expired)
+    require approved else Hold(NeedsApproval)
+    permit QueueEvidence on reviewQueue once expires 60s
+    audit DecisionRecord
+}
+
+scenario "One second before expiry the evidence is current" {
+    request new Args { document: "proof.pdf" }
+    facts new Facts { registeredName: "proof.pdf", expiryDate: "2028-02-29", checkedAt: "2028-02-28T23:59:59Z" }
+    approved true
+    expect Apply(QueueEvidence)
+}
+
+scenario "At the exact cutoff approval cannot extend validity" {
+    request new Args { document: "proof.pdf" }
+    facts new Facts { registeredName: "proof.pdf", expiryDate: "2028-02-29", checkedAt: "2028-02-29T00:00:00Z" }
+    approved true
+    expect Reject(Expired)
+}
+
+scenario "An impossible leap day needs corrected evidence" {
+    request new Args { document: "proof.pdf" }
+    facts new Facts { registeredName: "proof.pdf", expiryDate: "2027-02-29", checkedAt: "2027-02-28T23:59:59Z" }
+    approved true
+    expect Hold(InvalidExpiry)
+}
+
+scenario "A time without a UTC marker cannot establish freshness" {
+    request new Args { document: "proof.pdf" }
+    facts new Facts { registeredName: "proof.pdf", expiryDate: "2028-02-29", checkedAt: "2028-02-28T23:59:59" }
+    approved true
+    expect Hold(InvalidClock)
+}
+
+scenario "The register lists a file with the wrong suffix" {
+    request new Args { document: "proof.pdf.tmp" }
+    facts new Facts { registeredName: "proof.pdf.tmp", expiryDate: "2028-02-29", checkedAt: "2028-02-28T23:59:59Z" }
+    approved true
+    expect Reject(WrongDocument)
+}
+
+scenario "Current evidence still requires approval" {
+    request new Args { document: "proof.pdf" }
+    facts new Facts { registeredName: "proof.pdf", expiryDate: "2028-02-29", checkedAt: "2028-02-28T23:59:59Z" }
+    approved false
+    expect Hold(NeedsApproval)
+}
