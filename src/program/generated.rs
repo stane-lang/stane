@@ -28,7 +28,7 @@ pub struct Difference {
 
 // Skip comments and existing tests, including their titles and literals. Test
 // offsets are the compiler's title positions. Strings are single lexer tokens.
-fn declarations(source: &[u8], program: &Program, points: &mut BTreeSet<i64>) -> Check<String> {
+fn declarations(source: &[u8], program: &Program, mut points: Option<&mut BTreeSet<i64>>) -> Check<String> {
     let tokens = crate::source_tokens(source, true).map_err(|_| "invalid source")?;
     let text = std::str::from_utf8(source).map_err(|_| "invalid source")?;
     let mut titles = program.tests.iter().map(|test| test.start).peekable();
@@ -57,7 +57,7 @@ fn declarations(source: &[u8], program: &Program, points: &mut BTreeSet<i64>) ->
         result.push_str(if space.contains("//") { "\n" } else { space });
         result.push_str(t.text);
         end = t.end;
-        if t.kind == Kind::Uint {
+        if let (Kind::Uint, Some(points)) = (t.kind, points.as_deref_mut()) {
             let n = t.text.parse::<i128>().map_err(|_| "invalid threshold")?;
             // '-' can mean subtraction or a negative literal. Cover both
             // readings and discard neighbours outside the signed range.
@@ -107,8 +107,8 @@ impl<'a> Layout<'a> {
             fields.push(Field { name, ty, low, high });
         }
         fields.push(Field { name: "approved", ty: &Type::Bool, low: 0, high: 1 });
-        if fields.len() > MAX_FIELDS || flags > MAX_FLAGS {
-            return Err("at most eight fields and four flags including approval");
+        if fields.len() > MAX_FIELDS || (flags != fields.len() && flags > MAX_FLAGS) {
+            return Err("at most eight fields including approval, with up to four flags in a numeric guard");
         }
         Ok(Self { fields, split: p.types["Args"].len(), flags })
     }
@@ -221,10 +221,13 @@ pub fn compare(reference: &[u8], candidate: &[u8], seed: u64) -> Check<Report> {
         return Err("guard routes, expiry and signatures must match");
     }
     let layout = Layout::new(&old)?;
+    let flags_only = layout.flags == layout.fields.len();
     let comparison = Comparison { old: &old, new: &new, entry: &a.name, layout };
     let mut points = BTreeSet::from([-1, 0, 1]);
-    declarations(reference, &old, &mut points)?;
-    let body = declarations(candidate, &new, &mut points)?;
+    if !flags_only {
+        declarations(reference, &old, Some(&mut points))?;
+    }
+    let body = declarations(candidate, &new, (!flags_only).then_some(&mut points))?;
     let mut points = points.into_iter().collect::<Vec<_>>();
     let mut rng = Seed(seed);
     for i in (1..points.len()).rev() {
@@ -233,7 +236,9 @@ pub fn compare(reference: &[u8], candidate: &[u8], seed: u64) -> Check<Report> {
     }
     let masks = 1 << comparison.layout.flags;
     let sweep = points.len() * masks;
-    for index in 0..sweep + MIXED_CASES {
+    // Boolean-only layouts have at most 256 inputs. Visit each exactly once.
+    let cases = if flags_only { masks } else { sweep + MIXED_CASES };
+    for index in 0..cases {
         // First cover every boundary under every flag combination, including
         // matched request/fact pairs. Then vary the fields independently.
         let mut mask = (index % masks) ^ (masks >> 1);
@@ -270,5 +275,5 @@ pub fn compare(reference: &[u8], candidate: &[u8], seed: u64) -> Check<Report> {
         let difference = Difference { expected: decisions.0, observed: decisions.1, reductions, replay };
         return Ok(Report { cases: index + 1, difference: Some(difference) });
     }
-    Ok(Report { cases: sweep + MIXED_CASES, difference: None })
+    Ok(Report { cases, difference: None })
 }

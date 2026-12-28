@@ -47,8 +47,10 @@ Keep the seed from the scenario title, the exact source revisions and the Stane 
 | 1 | The saved scenario reproduced a decision change. |
 | 2 | Stane could not complete the search or save the replay. Check the guard shapes, seed, budgets and output path. |
 
-The seed is an unsigned 64-bit decimal integer. Stane probes both guards around integer literals and at −1, 0 and 1. It tries each boundary against every combination of Boolean fields including approval, then samples 64 combinations of independent field values. A seed controls probe order and mixed values. The search stops at the first difference. A passing search leaves untested combinations.
+With only Boolean fields, Stane checks every combination until a difference appears. For example, two agent replies, two register facts and approval yield 32 possible inputs. At most eight fields including approval give 256 combinations.
 
-Use standalone guards with identical signatures, route and permit lifetime. Supply only public `Bool`, `Int`, unit or bounded integer fields. Both records and approval together may contain up to eight fields, including at most four Booleans. The generator accepts up to 32 distinct boundary points and runs at most 576 probes before reduction. It tries up to 65 reductions per field, keeping both original decisions and reasons. A smaller failing case might still exist.
+If any input is numeric, Stane probes integer literals, their neighbours and −1, 0 and 1. It tries each boundary against every combination of Boolean fields including approval, then samples 64 combinations of independent field values. An unsigned 64-bit seed controls probe order and mixed values. This search can miss differences. Use at most eight fields including up to four Booleans. The generator accepts up to 32 boundary points and runs at most 576 probes before reduction.
+
+Use standalone guards with identical signatures, route and permit lifetime. Supply only public `Bool`, `Int`, unit or bounded integer fields. Reduction tries up to 65 changes per field, keeping both original decisions and reasons. A smaller failing case might still exist.
 
 Generated proposals use synthetic data. The search excludes comments and existing tests from the replay and refuses sensitive guards. The replay still contains candidate source. Keep it in a trusted directory and review it before sharing. Run your existing scenarios separately.

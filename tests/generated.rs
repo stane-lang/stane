@@ -20,6 +20,32 @@ impl Drop for Scratch {
 const REFERENCE: &str = "examples/generated/reference.stane";
 const CANDIDATE: &str = "examples/generated/candidate.stane";
 
+#[test]
+fn boolean_reviews_cover_every_combination_including_approval() {
+    use stane::program::generated::compare;
+    let guard = r#"stane "next"
+        type Args { complete: Bool, possibleDuplicate: Bool }
+        type Facts { open: Bool, queued: Bool }
+        enum Reason { AlreadyQueued, Pending }
+        guard Review(request: Args) {
+            facts register: Facts from InvoiceRegister
+            require not queued else Reject(AlreadyQueued)
+            require open and complete and not possibleDuplicate and approved else Hold(Pending)
+            permit QueueReview on reviewQueue once expires 60s
+            audit DecisionRecord
+        }"#;
+    let compare_same = |s: &str| compare(s.as_bytes(), s.as_bytes(), 37);
+    assert_eq!(compare_same(guard).unwrap().cases, 32);
+    let eight = guard.replace("open: Bool", "a: Bool, b: Bool, c: Bool, open: Bool");
+    assert_eq!(compare_same(&eight).unwrap().cases, 256);
+    assert!(compare_same(&eight.replace("open: Bool", "open: Bool, d: Bool")).is_err());
+    let changed = guard.replace("not queued", "queued");
+    let report = compare(guard.as_bytes(), changed.as_bytes(), 37).unwrap();
+    let difference = report.difference.unwrap();
+    assert_eq!(difference.expected, "Hold(Pending)");
+    assert_eq!(difference.observed, "Reject(AlreadyQueued)");
+}
+
 fn generate(reference: &str, candidate: &str, seed: &str, output: &Path) -> Output {
     Command::new(env!("CARGO_BIN_EXE_stane"))
         .args(["generate", reference, candidate, seed])
