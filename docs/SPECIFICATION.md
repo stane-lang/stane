@@ -51,7 +51,7 @@ The words **must**, **must not** and **may** describe observable requirements an
 
 A **pure function** depends only on its arguments, local computation and pure functions. A **task** may additionally request effects. An **effect** is one model request or one managed tool operation. A **host** is the process or service responsible for executing a bound program. A **broker** is the host component that decides and dispatches those effects. Implementations may arrange their internals differently if the same observable rules hold.
 
-The preview has sequential execution, finite call graphs and bounded iteration. It has no implicit I/O, reflection, arbitrary native imports, background jobs, concurrency, recursion, exceptions, shell strings, dynamic tool selection or automatic retry.
+The preview has finite call graphs and bounded iteration. Execution is sequential except for an [explicit pair of task readers](#parallel-task-readers). It has no implicit I/O, reflection, arbitrary native imports, background jobs, recursion, exceptions, shell strings, dynamic tool selection or automatic retry.
 
 ## 2. A complete task
 
@@ -496,6 +496,15 @@ Recorded fixtures exercise the [Rust task API](../src/tasks/mod.rs). Define pure
 Check every adapter binding before the first dispatch. Declare 1–16 calls and separate 1–65,536 byte budgets for cumulative canonical input and raw output. A path that returns early can spend zero calls. Each call debits the remaining budget. A short or oversized reply, failed guard, unknown binding or adapter error stops the task. Explicit transport deadlines and identity checks belong to the host. The task has no tool permissions, implicit retries or live fallback. `ST300` denotes invalid task input, `ST310` exhausted limits, `ST320` invalid replies or guard failure, and `ST330` binding or transport failure.
 
 `stane check FILE` checks the whole task including mock order without dispatch. `stane task FILE` uses only its recorded fixture. An embedding host may implement the [adapter trait](../src/tasks/mod.rs) and explicitly call `Task::run`. See [the failure tests](../tests/tasks.rs).
+
+### Parallel task readers
+
+M36 permits one pair of independent reads at a task step. For example, `let checks = parallel { ask Ledger<Bool>(quote), ask Budget<Bool>(quote) }` binds a `List<Bool>` containing the ledger answer first and the budget answer second. An optional `assert` after the pair sees the entire list. See [the lesson](guides/concurrency.md) and [grammar](grammar/program.ebnf).
+
+- Both agents must be distinct, declared and allowed by the current task. Both read the same latest value and return the same checked reply type. A pair cannot delegate, perform a write or transfer a permit. `parallel` is contextual after the assignment. Existing sequential calls keep their syntax.
+- Count two calls on that path. Debit two copies of the canonical input before dispatch. Split the remaining output allowance evenly, giving any odd byte to the first reader. Each reader needs at least one byte. An oversized reply invalidates the pair even if the other reader has space left. Only the bytes used by a successful pair count against the next step.
+- The host must opt in through `Adapter::reader` and bind every potential recipient before dispatch. A [reader](../src/tasks/parallel.rs) receives one bounded request and reply sink. The adapter must enforce read-only credentials, timeouts and recipient identity. The language cannot police side effects inside a host implementation.
+- Join both reads before consuming either result. Validate both replies and preserve declaration order regardless of completion order. Mocks also use declaration order. On failure or observed cancellation, publish no result to the next step. The parent retains control of input replacement and withdrawal. Cancellation cannot retract bytes already sent or interrupt a blocked transport.
 
 ### Linked applications
 
