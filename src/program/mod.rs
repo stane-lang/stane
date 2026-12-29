@@ -22,6 +22,7 @@ mod decisions;
 mod loans;
 mod engine;
 mod trace;
+pub mod generated;
 mod handoff;
 
 pub use engine::{EvalError, TestResult};

@@ -219,6 +219,18 @@ The compiler builds an assertion against the same pure decision entry used by th
 
 Import the public name explicitly and place `use Name` once in the application guard. The compiler checks each field's source and type and each reason against the application's `Reason` cases. Extra application fields remain available to its own rules. Checks run in source order at the point of use. The first failure ends the decision. A malformed library contract reports `ST220`. A missing or duplicate guard, incompatible application or excessive expansion reports `ST221`. The guard body is limited to 128 statements after expansion. A shared guard generates functions, so the restriction on preceding functions for sensitive guards also applies here.
 
+### Generated guard tests
+
+M37 compares a reviewed rule with a candidate offline. Run `stane generate REFERENCE.stane CANDIDATE.stane SEED OUTPUT.stane` with an unsigned 64-bit seed. The [one-penny example](guides/generated-tests.md) uses the reference guard as the expected behaviour. The candidate may be correct if the change was intentional. Review the difference before adopting the expectation.
+
+Use compatible stand-alone guards with the same entry name, register, destination, operation, permit lifetime and signatures. Only public `Bool`, `Int`, unit and bounded integer fields are supported. Count at most eight fields including approval. If any field is numeric, at most four can be Boolean. A sensitive guard is ineligible. No fixture supplies live facts or approvals.
+
+1. For Boolean-only inputs, enumerate all combinations once, up to 256. For numeric inputs, collect at most 32 distinct boundary values from the declarations, their representable neighbours and −1, 0 and 1. Use the seed to order the probes. Clamp them to the applicable domain. Exercise each boundary under all Boolean combinations, then sample up to 64 mixed cases. This gives at most 576 comparisons before reduction.
+2. On the first disagreement, move individual fields towards zero within their domain. Keep a change only if it preserves both exact outcomes, including reasons. Reduction is bounded and may leave a smaller witness undiscovered.
+3. Verify that the reduced scenario actually fails against the candidate. Write its declarations and the synthetic case, including the seed and reference expectation, to a new file. Replay with `stane scenario OUTPUT.stane`. Protect the file like the source.
+
+Exit 0 means no sampled difference, 1 reports a reproducible disagreement and 2 reports an error. Keep both original sources and the compiler version to repeat the same search. Passing a finite set of probes does not establish equivalence. No action is dispatched.
+
 ### Decision Engine
 
 These rules describe the executable typed profile. The broader application design in sections 4–16 includes features that the current compiler does not accept. Use [program.ebnf](grammar/program.ebnf) and the six runnable examples for this implementation.
