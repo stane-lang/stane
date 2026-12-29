@@ -1,6 +1,6 @@
 # Stane language specification
 
-**Working draft · preview edition `next` · 27 December 2026**
+**Working draft · preview edition `next` · 28 December 2026**
 
 [Overview](../README.md) · [Executable grammar](grammar/program.ebnf) · [Roadmap](ROADMAP.md)
 
@@ -712,7 +712,7 @@ A proposed command-line entry takes one UTF-8 JSON object whose keys exactly mat
 
 ### Pure built-ins
 
-These 12 functions run in M9. `T` denotes one element type in a signature. Built-in names cannot be redeclared at the top level. They have no clock, environment, network or broker access. See the [implementation](../src/program/builtins.rs) and [tests](../tests/stdlib.rs).
+These functions run in typed programs. `T` denotes one element type in a signature. Built-in names cannot be redeclared at the top level. They have no clock, environment, network or broker access. See the [implementation](../src/program/builtins.rs) and [tests](../tests/stdlib.rs).
 
 | Signature | Meaning |
 | --- | --- |
@@ -729,7 +729,24 @@ These 12 functions run in M9. `T` denotes one element type in a signature. Built
 | `abs(Int) -> Int` | Absolute value. The minimum signed integer fails with `ST202`. |
 | `parse_int(Text) -> Option<Int>` | Parse an optional minus and ASCII decimal digits within the signed 64-bit range. `-0` is valid. Leading zeroes on longer numbers, whitespace, a plus, fractions and overflow return `None`. |
 
-The broader task design also proposes `append` and `show`. Neither function is available in M9. The empty list `[]` needs a type before a call such as `len(xs)`.
+The broader task design also proposes `append` and `show`. Neither function is available in typed programs. The empty list `[]` needs a type before a call such as `len(xs)`.
+
+#### Text and calendar validation (M35)
+
+| Signature | Meaning |
+| --- | --- |
+| `ends_with(Text, Text) -> Bool` | Exact, case-sensitive suffix test. The empty suffix matches. |
+| `is_ascii_digits(Text) -> Bool` | One or more digits from `0` to `9`. Leading zeroes are allowed. No numeric conversion or range check. |
+| `is_valid_date(Text) -> Bool` | Exactly `YYYY-MM-DD`, years 0001–9999, using Gregorian month lengths throughout. A leap year is divisible by four, except centuries unless divisible by 400. |
+| `is_valid_time(Text) -> Bool` | Exactly `HH:MM:SS`, hours 00–23, minutes and seconds 00–59. |
+| `is_valid_timestamp(Text) -> Bool` | Exactly `YYYY-MM-DDTHH:MM:SSZ` with a valid date and time, uppercase `T` and UTC marker `Z`. |
+| `timestamp_before(Text, Text) -> Option<Bool>` | `None` if either timestamp is invalid. Otherwise `Some(true)` if the first instant precedes the second and `Some(false)` for equal or later instants. |
+
+Use ASCII digits and the literal separators shown. No trimming, offsets, fractional seconds, leap seconds or conversion from local time. Text stays within 1,024 UTF-8 bytes. Date, time and timestamp checks reject other lengths before inspecting individual fields. Timestamp ordering compares two validated, fixed-width UTC values. Evaluation budgets and [handoff sensitivity](#checked-handoffs) apply to all six functions.
+
+For [evidence expiry](guides/validation.md), supply the decision instant as a trusted fact. Use `match` to distinguish an invalid comparison or `recover(timestamp_before(checkedAt, expiresAt), false)` when either invalid value must stop the action. A syntactically valid timestamp provides no guarantee of origin or freshness.
+
+**Migration.** The six names above are now reserved wherever the compiler requires declarations distinct from built-ins (`ST110`). Rename conflicting declarations and update callers before deploying. Record field names remain available. Incorrect argument counts or types fail at compile time (`ST120`). The existing call grammar and `stane "0.1"` contract edition are unchanged.
 
 ## 15. Diagnostics and conformance
 

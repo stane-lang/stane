@@ -1,0 +1,59 @@
+stane "next"
+
+// The repairs desk offers one UTC slot for a six-digit job number.
+type Args { job: Text, visitDate: Text, visitTime: Text }
+type Facts { recordedJob: Text, offeredSlot: Text }
+enum Reason { WrongJob, InvalidDate, InvalidTime, SlotMismatch, NeedsApproval }
+
+guard BookRepair(request: Args) {
+    facts desk: Facts from RepairRegister
+    require bytes(job) is 6 and is_ascii_digits(job) and job is recordedJob else Reject(WrongJob)
+    require is_valid_date(visitDate) else Reject(InvalidDate)
+    require is_valid_time(visitTime) else Reject(InvalidTime)
+    require join(join(visitDate, "T"), join(visitTime, "Z")) is offeredSlot else Reject(SlotMismatch)
+    require approved else Hold(NeedsApproval)
+    permit QueueVisit on repairsQueue once expires 60s
+    audit DecisionRecord
+}
+
+scenario "Leap day matches the offered slot" {
+    request new Args { job: "001273", visitDate: "2028-02-29", visitTime: "09:30:00" }
+    facts new Facts { recordedJob: "001273", offeredSlot: "2028-02-29T09:30:00Z" }
+    approved true
+    expect Apply(QueueVisit)
+}
+
+scenario "Approval cannot turn 2027 into a leap year" {
+    request new Args { job: "001273", visitDate: "2027-02-29", visitTime: "09:30:00" }
+    facts new Facts { recordedJob: "001273", offeredSlot: "2027-02-29T09:30:00Z" }
+    approved true
+    expect Reject(InvalidDate)
+}
+
+scenario "Midnight must use hour zero" {
+    request new Args { job: "001273", visitDate: "2028-02-29", visitTime: "24:00:00" }
+    facts new Facts { recordedJob: "001273", offeredSlot: "2028-03-01T00:00:00Z" }
+    approved true
+    expect Reject(InvalidTime)
+}
+
+scenario "A letter O cannot stand for zero even if the register agrees" {
+    request new Args { job: "O01273", visitDate: "2028-02-29", visitTime: "09:30:00" }
+    facts new Facts { recordedJob: "O01273", offeredSlot: "2028-02-29T09:30:00Z" }
+    approved true
+    expect Reject(WrongJob)
+}
+
+scenario "A valid time still has to match the offer" {
+    request new Args { job: "001273", visitDate: "2028-02-29", visitTime: "09:31:00" }
+    facts new Facts { recordedJob: "001273", offeredSlot: "2028-02-29T09:30:00Z" }
+    approved true
+    expect Reject(SlotMismatch)
+}
+
+scenario "A matching visit waits for approval" {
+    request new Args { job: "001273", visitDate: "2028-02-29", visitTime: "09:30:00" }
+    facts new Facts { recordedJob: "001273", offeredSlot: "2028-02-29T09:30:00Z" }
+    approved false
+    expect Hold(NeedsApproval)
+}
