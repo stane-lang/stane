@@ -22,7 +22,9 @@ You can also use `cargo run --quiet --locked --offline --` in place of `stane`.
 3. [Guards](guards.md) · [Borrowing](borrowing.md) · [Agent tasks](orchestration.md)
 4. [Applications](applications.md) · [Branching](branching.md) · [Guard diagnostics](guard-diagnostics.md) · [CLI tools](tools.md)
 5. [Domain types and units](units.md) · [Generic functions and enums](generics.md) · [Sensitive handoffs](flow.md)
-6. [Validate dates, times and evidence](validation.md)
+6. [Validate dates and evidence](validation.md) · [Concurrent review](concurrency.md) · [Checked repair routing](composition.md)
+7. [Generate a failing test](generated-tests.md) · [Verify a local package](packages.md) · [Upgrade a rule](upgrading.md)
+8. [Connect an editor](editor.md) · [Verify a native CLI](install.md) · [Check compatibility](../COMPATIBILITY.md)
 
 All examples run with invented data. Server adapters, the desktop viewer and live connectors are separate from this language distribution.
 

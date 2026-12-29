@@ -1,8 +1,8 @@
 # Stane language specification
 
-**Working draft · preview edition `next` · 28 December 2026**
+**Working draft · preview edition `next` · M42 · 29 December 2026**
 
-[Overview](../README.md) · [Executable grammar](grammar/program.ebnf) · [Roadmap](ROADMAP.md)
+[Overview](../README.md) · [Executable grammar](grammar/program.ebnf) · [Compatibility](COMPATIBILITY.md) · [Roadmap](ROADMAP.md)
 
 Stane is a statically typed language for writing ordinary programs and tasks that use models or external tools. A program can calculate an answer entirely offline. When a task requests an external action, a host must decide whether it can carry it out under the declared limits.
 

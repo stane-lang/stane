@@ -21,8 +21,8 @@ Authority cannot carry over just because an interface still compiles. Review sou
 ## Changes to account for
 
 - **M32** added `Data::Domain` and `Schema::Domain`. Hosts matching every variant must handle the domain name and inclusive bounds or reject the value. Converting every unit to a bare integer loses its meaning.
-- **M35 proposal** adds `ends_with`, `is_ascii_digits`, `is_valid_date`, `is_valid_time`, `is_valid_timestamp` and `timestamp_before`. Check top-level names, type parameters and task bindings for `ST110`. The [booking example](guides/upgrading.md) preserves the original rule by renaming it.
-- **M39 proposal** leaves direct applications on `propose`. Opting into a checked handoff requires an independently approved route with `propose_on`. Review the handoff code and writer as well as the route names.
+- **M35** adds `ends_with`, `is_ascii_digits`, `is_valid_date`, `is_valid_time`, `is_valid_timestamp` and `timestamp_before`. Check top-level names, type parameters and task bindings for `ST110`. The [booking example](guides/upgrading.md) preserves the original rule by renaming it.
+- **M39** leaves direct applications on `propose`. Opting into a checked handoff requires an independently approved route with `propose_on`. Review the handoff code and writer as well as the route names.
 - **M42 diagnostic correction** preserves a loader's unlocated `ST` code in `diagnostics`. For example, a mismatched guard now reports `ST406` and the wrong argument shape reports `ST120`. Earlier builds wrapped both in `ST140`. Update clients that routed these errors by the wrapper code. The fallback location remains the entry at 1,1. Check results, exit status and authority are unchanged.
 
 ## Reproduce the checks

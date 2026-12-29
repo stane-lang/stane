@@ -4,7 +4,7 @@
 
 A repair team has an opening on 4 January. A reviewer approves a visit for 5 January. Both dates exist on the calendar. Only one is available.
 
-The older program calls its helper `is_valid_date`. The proposed standard library uses that name for checking calendar dates. On a build with the new function, the old declaration produces `ST110`. On an earlier build it still works. You can migrate before upgrading.
+The older program calls its helper `is_valid_date`. Since M35 the standard library uses that name to check calendar dates. The old declaration now produces `ST110`. Rename the helper before upgrading to preserve the original availability check.
 
 ## 1. Check the old rule
 

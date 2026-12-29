@@ -46,7 +46,18 @@ cargo run --quiet --locked --offline -- scenario tests/fixtures/source.stane
 
 The [CI workflow](.github/workflows/ci.yml) runs core tests with Rust 1.89 and stable, scans the source, and tests the archive in a clean directory. It deliberately passes `approved: false` to the [source review rule](tests/fixtures/source.stane). An unexpected permit fails the job.
 
-Runtime, compiler and CLI changes belong in Rust. Write language examples and scenarios in Stane using braces and `//` comments. Keep the [specification](docs/SPECIFICATION.md) and [grammar](docs/grammar/program.ebnf) in sync with syntax changes. The examples here are compiler and documentation fixtures. Keep standalone applications and editor tooling in their own projects.
+Runtime, compiler and CLI changes belong in Rust. Write language examples and scenarios in Stane using braces and `//` comments. Keep the [specification](docs/SPECIFICATION.md) and [grammar](docs/grammar/program.ebnf) in sync with syntax changes. The examples here are compiler and documentation fixtures. The optional language server lives in `tools/stane-analyzer`. Keep editor clients and standalone applications separate from the compiler.
+
+For changes affecting the following areas, also run the relevant checks.
+
+| Area | How to verify |
+| --- | --- |
+| Rules and workflows | Run `cargo run --quiet --locked --offline -- scenario examples/concurrency/main.stane examples/composition/main.stane` and check all eight results. |
+| Editor | Run `cargo test --locked --manifest-path tools/stane-analyzer/Cargo.toml`. The separate [server](docs/guides/editor.md) may need to fetch its locked dependencies on the first run. |
+| Distribution | [Rebuild a native archive](docs/guides/install.md#rebuild-a-candidate) and check the extracted CLI. Record which platforms actually ran. |
+| Compatibility | [Replay the M34 examples](docs/COMPATIBILITY.md#reproduce-the-checks) with the candidate compiler. Check the downstream Rust client as well. |
+
+For a release candidate, use the [M43 review checklist](docs/RELEASE.md).
 
 ## Keep the history easy to review
 

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 930" width="1400" height="930" role="img" aria-labelledby="title desc">
 <title id="title">Stane language roadmap</title>
-<desc id="desc">The language preview includes M1 through M34. M35 through M42 are proposed, starting with the standard library. Live Copilot Studio and paired Ollama trials are pending.</desc>
+<desc id="desc">The preview includes M1 through M42. Proposals M43 through M50 begin with a first release candidate, then editor tools, model and database trials, decision history and benchmarks.</desc>
 <defs>
   <linearGradient id="sky" x2=".96" y2=".25"><stop stop-color="#0b111e"/><stop offset="1" stop-color="#21304a"/></linearGradient>
   <linearGradient id="stone" x2=".35" y2="1"><stop stop-color="#c9d9ec"/><stop offset="1" stop-color="#596d8b"/></linearGradient>
@@ -35,38 +35,38 @@
   <path fill="#cdd3df" d="M547 544 461 877 0 877Z"/>
 </g>
 <text x="56" y="52" class="k" style="fill:#90e7d6">STANE  /  ROADMAP</text>
-<text x="53" y="123" font-size="53" font-weight="650">From rules to workflows</text>
+<text x="53" y="123" font-size="53" font-weight="650">From rules to live systems</text>
 <path d="m59 241 181-26 204 12 227-41 285-52" stroke="#81e3d1" stroke-width="4" fill="none"/>
 <path d="M956 134 1117 166 1337 82" stroke="#edf3ff" stroke-width="3" stroke-dasharray="10 10" fill="none"/>
 <g fill="#81e3d1" stroke="#091020" stroke-width="4">
   <circle cx="59" cy="241" r="9"/><circle cx="240" cy="215" r="9"/><circle cx="444" cy="227" r="9"/><circle cx="671" cy="186" r="9"/><circle cx="956" cy="134" r="12"/>
 </g>
 <circle cx="1337" cy="82" r="8" stroke="#fff" stroke-width="3" fill="#22314b"/>
-<g class="k"><text x="56" y="280">M01</text><text x="919" y="199">M34</text><text x="1347" y="54" text-anchor="end">M42</text></g>
+<g class="k"><text x="56" y="280">M01</text><text x="919" y="199">M42</text><text x="1347" y="54" text-anchor="end">M50</text></g>
 <path d="M55 364H1345 M748 315V835 M55 852H1345" stroke="#2c3950" stroke-width="2"/>
 <text x="55" y="340" class="k" style="fill:#81e3d1">IMPLEMENTED IN PREVIEW</text>
 <text x="794" y="340" class="k" style="fill:#bacbe6">PROPOSED MILESTONES</text>
-<text x="55" y="408" class="id">M01–07</text><text x="189" y="408" class="h">Language foundations</text>
-<text x="189" y="438" class="s">Typed decisions, tests and a local API</text>
-<text x="55" y="486" class="id">M08–16</text><text x="189" y="486" class="h">Agents and tools</text>
-<text x="189" y="516" class="s">Tasks, protected writes and recovery</text>
-<text x="55" y="564" class="id">M17–22</text><text x="189" y="564" class="h">Reusable controls</text>
-<text x="189" y="594" class="s">Guards, sensitive fields and scenarios</text>
-<text x="55" y="642" class="id">M23–28</text><text x="189" y="642" class="h">Review and evaluation</text>
-<text x="189" y="672" class="s">Delegation, diagnostics and guard coverage</text>
-<text x="55" y="720" class="id">M29–31</text><text x="189" y="720" class="h">Linked applications</text>
-<text x="189" y="750" class="s">Branching and single-use permits</text>
-<text x="55" y="798" class="id">M32–34</text><text x="189" y="798" class="h">Typed handoffs</text>
-<text x="189" y="828" class="s">Units, generics and sensitive fields</text>
-<text x="794" y="408" class="n">M35</text><text x="886" y="408" class="row">Standard library</text>
-<text x="794" y="468" class="n">M36</text><text x="886" y="468" class="row">Controlled concurrency</text>
-<text x="794" y="528" class="n">M37</text><text x="886" y="528" class="row">Generated tests</text>
-<text x="794" y="588" class="n">M38</text><text x="886" y="588" class="row">Packages</text>
-<text x="794" y="648" class="n">M39</text><text x="886" y="648" class="row">Composable applications</text>
-<text x="794" y="708" class="n">M40</text><text x="886" y="708" class="row">Editor support</text>
-<text x="794" y="768" class="n">M41</text><text x="886" y="768" class="row">Distribution</text>
-<text x="794" y="828" class="n">M42</text><text x="886" y="828" class="row">Language stability</text>
+<text x="55" y="408" class="id">M01–16</text><text x="189" y="408" class="h">Language foundations</text>
+<text x="189" y="438" class="s">Typed decisions, functions and tasks</text>
+<text x="55" y="486" class="id">M17–28</text><text x="189" y="486" class="h">Guards and delegation</text>
+<text x="189" y="516" class="s">Scenarios, ownership and diagnostics</text>
+<text x="55" y="564" class="id">M29–34</text><text x="189" y="564" class="h">Typed applications</text>
+<text x="189" y="594" class="s">Permits, units, generics and private fields</text>
+<text x="55" y="642" class="id">M35–37</text><text x="189" y="642" class="h">Validation and testing</text>
+<text x="189" y="672" class="s">Dates, parallel reviews and generated cases</text>
+<text x="55" y="720" class="id">M38–39</text><text x="189" y="720" class="h">Packages and routing</text>
+<text x="189" y="750" class="s">Verified sources and checked handoffs</text>
+<text x="55" y="798" class="id">M40–42</text><text x="189" y="798" class="h">Developer tools</text>
+<text x="189" y="828" class="s">Language server, CLI builds and upgrades</text>
+<text x="794" y="408" class="n">M43</text><text x="886" y="408" class="row">First release candidate</text>
+<text x="794" y="468" class="n">M44</text><text x="886" y="468" class="row">VS Code extension</text>
+<text x="794" y="528" class="n">M45</text><text x="886" y="528" class="row">Local models via Ollama</text>
+<text x="794" y="588" class="n">M46</text><text x="886" y="588" class="row">One policy across models</text>
+<text x="794" y="648" class="n">M47</text><text x="886" y="648" class="row">Test database and retries</text>
+<text x="794" y="708" class="n">M48</text><text x="886" y="708" class="row">Copilot Studio and Power Platform</text>
+<text x="794" y="768" class="n">M49</text><text x="886" y="768" class="row">Visual decision history</text>
+<text x="794" y="828" class="n">M50</text><text x="886" y="828" class="row">Benchmarks and independent review</text>
 <circle cx="65" cy="892" r="7" fill="#f8c780"/>
-<text x="87" y="900" class="k" style="fill:#f8c780">STILL TO TEST</text>
-<text x="347" y="901" class="s">Live Copilot Studio integration and a comparison of two local Ollama models</text>
+<text x="87" y="900" class="k" style="fill:#f8c780">NEXT TEST</text>
+<text x="295" y="901" class="s">Can a new user install Stane, write a rule and demonstrate a refusal unaided?</text>
 </svg>
