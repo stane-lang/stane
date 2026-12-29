@@ -1,0 +1,16 @@
+stane "next"
+
+unit Pence
+type Args { spend: Pence }
+type Facts { reserve: Pence, frozen: Bool }
+enum Reason { FrozenAccount, OverCap, LowReserve, NeedsApproval }
+
+guard ReviewSpend(request: Args) {
+    facts ledger: Facts from SpendingRegister
+    require not frozen else Reject(FrozenAccount)
+    require spend is above Pence(0) and spend is at most Pence(5000) else Reject(OverCap)
+    require reserve is at least Pence(0) else Hold(LowReserve)
+    require approved else Hold(NeedsApproval)
+    permit QueueSpend on reviewQueue once expires 60s
+    audit DecisionRecord
+}

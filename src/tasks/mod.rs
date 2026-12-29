@@ -9,9 +9,11 @@ use std::sync::atomic::{AtomicBool, Ordering};
 pub mod authority;
 mod app_io;
 mod input;
+mod parallel;
 mod parser;
 pub use app_io::{is_task, load, load_buffer, lock};
 pub use input::{InputLoan, TaskInput};
+pub use parallel::Reader;
 pub use parser::compile;
 
 #[derive(Debug)]
@@ -24,6 +26,7 @@ struct Ask {
 #[derive(Debug)]
 enum Action {
     Ask(Ask),
+    Parallel(Box<[Ask; 2]>),
     Delegate { child: Box<Plan>, project: Option<String> },
 }
 
@@ -109,10 +112,19 @@ impl Body {
         for step in &self.steps {
             match &step.action {
                 Action::Ask(ask) => calls.push(ask),
+                Action::Parallel(pair) => calls.extend(pair.iter()),
                 Action::Delegate { child, .. } => child.body.collect(calls),
             }
         }
         for branch in self.branches() { branch.collect(calls); }
+    }
+
+    fn has_parallel(&self) -> bool {
+        self.steps.iter().any(|step| match &step.action {
+            Action::Ask(_) => false,
+            Action::Parallel(_) => true,
+            Action::Delegate { child, .. } => child.body.has_parallel(),
+        }) || self.branches().iter().any(|arm| arm.has_parallel())
     }
 }
 
@@ -138,6 +150,10 @@ pub struct Request<'a> {
 pub trait Adapter {
     fn supports(&self, agent: &str, input: &Schema, output: &Schema) -> bool;
     fn ask(&mut self, request: Request<'_>, reply: &mut dyn Write) -> io::Result<()>;
+
+    /// Explicitly opt in to concurrent, read-only inference. All bindings
+    /// must still be checked by supports, including those in unchosen arms.
+    fn reader(&self) -> Option<&dyn Reader> { None }
 }
 
 // Do not allocate an arbitrary adapter response, then check its length.
@@ -165,7 +181,7 @@ impl Write for Reply {
 
 struct Playback<'a> {
     fixture: &'a Fixture,
-    index: usize,
+    index: std::sync::atomic::AtomicUsize,
 }
 
 impl Adapter for Playback<'_> {
@@ -175,11 +191,19 @@ impl Adapter for Playback<'_> {
     }
 
     fn ask(&mut self, request: Request<'_>, reply: &mut dyn Write) -> io::Result<()> {
-        if self.fixture.agents.get(self.index).map(String::as_str) != Some(request.agent) {
+        self.read(self.index.load(Ordering::Relaxed), request, reply)
+    }
+
+    fn reader(&self) -> Option<&dyn Reader> { Some(self) }
+}
+
+impl Reader for Playback<'_> {
+    fn read(&self, index: usize, request: Request<'_>, reply: &mut dyn Write) -> io::Result<()> {
+        if self.fixture.agents.get(index).map(String::as_str) != Some(request.agent) {
             return Err(io::Error::other("mock diverged from selected path"));
         }
-        let bytes = &self.fixture.replies[self.index];
-        self.index += 1;
+        let bytes = &self.fixture.replies[index];
+        self.index.fetch_add(1, Ordering::Relaxed);
         reply.write_all(bytes)
     }
 }
@@ -210,7 +234,7 @@ impl Task {
     pub fn run(&self, input: &[u8], adapter: &mut (impl Adapter + ?Sized)) -> Result<String, String> {
         let value = self.decode(input, &self.root.input)
             .map_err(|_| "ST300 invalid task input")?;
-        self.run_value(value, adapter, || Ok(()), &AtomicBool::new(false))
+        self.run_value(value, adapter, || Ok(()), &AtomicBool::new(false), &AtomicBool::new(true))
     }
 
     fn run_value(
@@ -219,9 +243,13 @@ impl Task {
         adapter: &mut (impl Adapter + ?Sized),
         current: impl Fn() -> Result<(), String>,
         unresolved: &AtomicBool,
+        open: &AtomicBool,
     ) -> Result<String, String> {
         current()?;
         // Preflight even the deepest child before disclosing the first byte.
+        if self.root.body.has_parallel() && adapter.reader().is_none() {
+            return Err("ST330 parallel task requires a read-only adapter".into());
+        }
         for call in self.root.calls() {
             let input = self.program.schema(&call.input);
             let output = self.program.schema(&call.reply);
@@ -234,6 +262,8 @@ impl Task {
             engine: Engine::new(&self.program),
             current: &current,
             unresolved,
+            open,
+            position: 0,
         };
         let result = run.execute(&self.root, value, adapter)?;
         let output = result.render().ok_or("ST310 task result exceeds the value limit")?;
@@ -244,22 +274,24 @@ impl Task {
     /// Run only the recorded fixture. Missing fixtures never trigger live calls.
     pub fn run_mock(&self) -> Result<String, String> {
         let fixture = self.fixture.as_ref().ok_or("ST330 no mock declared for this task")?;
-        let mut playback = Playback { fixture, index: 0 };
+        let mut playback = Playback { fixture, index: 0.into() };
         let result = self.run(&fixture.input, &mut playback)?;
-        if playback.index != fixture.replies.len() {
+        if playback.index.into_inner() != fixture.replies.len() {
             return Err("ST330 unused replies after selected task path".into());
         }
         Ok(result)
     }
 }
 
-// One evaluator, one withdrawal check and at most one in-flight inference
-// across the entire tree. All child frames are bounded at compile time.
+// One owner and evaluator across the tree. A parallel pair borrows only
+// its input and read-only binding. Both finish before execution continues.
 struct Run<'a> {
     task: &'a Task,
     engine: Engine<'a>,
     current: &'a dyn Fn() -> Result<(), String>,
     unresolved: &'a AtomicBool,
+    open: &'a AtomicBool,
+    position: usize,
 }
 
 impl Run<'_> {
@@ -318,7 +350,16 @@ impl Run<'_> {
         for step in &body.steps {
             (self.current)()?;
             value = match &step.action {
-                Action::Ask(call) => self.ask(call, value, left, adapter)?,
+                Action::Ask(call) => {
+                    let reply = self.ask(call, value, left, adapter)?;
+                    self.position += 1;
+                    reply
+                }
+                Action::Parallel(pair) => {
+                    let replies = self.parallel(pair, value, left, adapter)?;
+                    self.position += 2;
+                    replies
+                }
                 Action::Delegate { child, project } => {
                     left.reserve(child.budget)?;
                     let input = match project {

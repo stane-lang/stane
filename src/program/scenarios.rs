@@ -17,7 +17,7 @@ pub struct ScenarioResult {
 }
 
 // Only the compiler-generated Decision and its unit case can be displayed.
-fn decision(value: &Value) -> Option<String> {
+pub(super) fn decision(value: &Value) -> Option<String> {
     let Value::Tagged(Type::Enum(name), tag, Some(payload)) = value else { return None };
     if name != "Decision" { return None; }
     let Value::Variant(_, case) = payload.as_ref() else { return None };

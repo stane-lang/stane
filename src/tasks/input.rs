@@ -129,7 +129,7 @@ impl TaskInput<'_> {
             }
             loan.check()
         };
-        self.task.run_value(loan.value.clone(), adapter, check, &self.unresolved)
+        self.task.run_value(loan.value.clone(), adapter, check, &self.unresolved, &self.open)
     }
 }
 

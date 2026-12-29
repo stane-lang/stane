@@ -152,7 +152,10 @@ taskMatch   = "match" ID "{" taskArm { taskArm } "}" ;
 taskArm     = pattern "=>" "{" taskBlock "}" [ "," ] ;
 binding     = "agent" ID "(" ty ")" "->" ty ;
 permission  = ID "." ( "ask" | "delegate" ) ;
-request     = "let" ID "=" ( inquiry | delegation ) [ "assert" apply ] ;
+request     = "let" ID "=" ( inquiry | delegation | parallel ) [ "assert" apply ] ;
+parallel    = "parallel" "{" inquiry "," inquiry "}" ;
+(* Distinct agents receive the same latest value. Both replies have type T.
+   The result is List<T> in source order, irrespective of completion order. *)
 inquiry     = "ask" ID "<" ty ">" "(" ID ")" ;
 delegation  = "delegate" ID "<" ty ">" "(" ( ID | apply ) ")" ;
 (* Each child belongs to exactly one later caller. The optional pure unary
