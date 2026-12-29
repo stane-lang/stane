@@ -18,7 +18,14 @@ For an adapter that needs [sensitive field labels](guards.md), use `target/debug
 
 For live feedback, [connect the Stane language server](editor.md) and follow an imported function to its definition. Use [lint and coverage](guard-diagnostics.md) to distinguish a missing expectation from a failing scenario.
 
-When several entries might reach the same operation, check for overlapping actions. The audit verifies the selected sources and locks without running them. Open the desktop viewer to compare the expected and observed decisions for each scenario.
+When several entries might reach the same operation, check for overlapping actions. The audit verifies the selected sources and locks without running them. Use `stane scenario` to compare the expected and observed decisions. The trace below shows how a particular input reached its result.
+
+## Compare rules and inspect packages
+
+Run `target/debug/stane --version` and record the source revision alongside it. Several preview builds share a version.
+
+- [Generate a failing test](generated-tests.md) with `stane generate`. A difference returns exit 1 and saves a scenario you can run again.
+- [Inspect a local package](packages.md) with `stane package inspect examples/controls/invoice.stane`. Review the source and permissions before you pin, verify or install. A pin contains source text and grants no authority.
 
 ## Format code and point an editor at the checker
 
