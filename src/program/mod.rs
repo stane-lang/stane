@@ -11,6 +11,7 @@ mod constraints;
 mod domains;
 pub use guards::{Guard, Screening};
 mod modules;
+pub use modules::package;
 mod generic;
 #[path = "../tasks/mod.rs"]
 pub mod tasks;
@@ -22,6 +23,7 @@ mod decisions;
 mod loans;
 mod engine;
 mod trace;
+pub mod generated;
 mod handoff;
 
 pub use engine::{EvalError, TestResult};

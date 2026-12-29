@@ -9,6 +9,8 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+pub mod package;
+
 pub(super) const STRIDE: usize = MAX_SOURCE_BYTES + 1;
 const MAX_FILES: usize = 32;
 const MAX_BYTES: usize = 512 * 1024;
@@ -70,16 +72,18 @@ pub fn is_library(path: &Path) -> bool {
     })
 }
 
+fn valid_component(word: &str) -> bool {
+    word.as_bytes().first().is_some_and(u8::is_ascii_lowercase)
+        && word.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
+        && !matches!(word, "con" | "prn" | "aux" | "nul")
+        && !(word.len() == 4 && (word.starts_with("com") || word.starts_with("lpt"))
+            && word.as_bytes()[3].is_ascii_digit())
+}
+
 fn component(c: &mut Cursor<'_>) -> Check<String> {
     let t = c.cur();
     let word = t.text;
-    if !matches!(t.kind, Kind::Ident | Kind::Keyword)
-        || !word.as_bytes()[0].is_ascii_lowercase()
-        || !word.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
-        || matches!(word, "con" | "prn" | "aux" | "nul")
-        || (word.len() == 4 && (word.starts_with("com") || word.starts_with("lpt"))
-            && word.as_bytes()[3].is_ascii_digit())
-    {
+    if !matches!(t.kind, Kind::Ident | Kind::Keyword) || !valid_component(word) {
         return Err(error(t, "ST140", "expected a lowercase module name"));
     }
     c.take(word);

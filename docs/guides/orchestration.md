@@ -1,6 +1,6 @@
 # Give a child task one part of a quote
 
-[Learning path](README.md) · First agent task · [Complete example](../../examples/tasks/children.stane) · [Rust tests](../../tests/children.rs)
+[Learning path](README.md) · [Parallel readers](concurrency.md) · [Complete example](../../examples/tasks/children.stane) · [Rust tests](../../tests/children.rs)
 
 An agent reads an equipment quote. A second agent should see the amount in pence. A third needs just the answer to one question. Was the amount within the limit?
 

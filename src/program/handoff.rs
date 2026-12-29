@@ -13,6 +13,10 @@ pub struct Handoff {
     sensitive: BTreeSet<String>,
 }
 
+impl Handoff {
+    pub(super) fn public_output(&self) -> bool { self.sensitive.is_empty() }
+}
+
 /// Keep the checked source and receiver with the result. No transport occurs.
 pub struct Delivery<'a> {
     route: &'a Handoff,
@@ -30,6 +34,11 @@ impl Delivery<'_> {
     pub fn data(&self) -> &Data { &self.value }
     pub fn sensitive_fields(&self) -> impl Iterator<Item = &str> {
         self.route.sensitive.iter().map(String::as_str)
+    }
+
+    // Only drop the route metadata for a fully public guard argument.
+    pub(super) fn into_public_data(self) -> Option<Data> {
+        self.route.public_output().then_some(self.value)
     }
 }
 

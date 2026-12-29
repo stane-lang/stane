@@ -1,6 +1,6 @@
 # Stane language specification
 
-**Working draft · preview edition `next` · 27 December 2026**
+**Working draft · preview edition `next` · 28 December 2026**
 
 [Overview](../README.md) · [Executable grammar](grammar/program.ebnf) · [Roadmap](ROADMAP.md)
 
@@ -51,7 +51,7 @@ The words **must**, **must not** and **may** describe observable requirements an
 
 A **pure function** depends only on its arguments, local computation and pure functions. A **task** may additionally request effects. An **effect** is one model request or one managed tool operation. A **host** is the process or service responsible for executing a bound program. A **broker** is the host component that decides and dispatches those effects. Implementations may arrange their internals differently if the same observable rules hold.
 
-The preview has sequential execution, finite call graphs and bounded iteration. It has no implicit I/O, reflection, arbitrary native imports, background jobs, concurrency, recursion, exceptions, shell strings, dynamic tool selection or automatic retry.
+The preview has finite call graphs and bounded iteration. Execution is sequential except for an [explicit pair of task readers](#parallel-task-readers). It has no implicit I/O, reflection, arbitrary native imports, background jobs, recursion, exceptions, shell strings, dynamic tool selection or automatic retry.
 
 ## 2. A complete task
 
@@ -218,6 +218,18 @@ The compiler builds an assertion against the same pure decision entry used by th
 **Library guards.** A module can publish `pub guard Name`. Supply a `request` field block, a `facts` block or both in that order. Each supplied block declares 1–32 scalar fields. Names are distinct across both blocks and exclude `approved`. Write 1–16 ordered `require` checks, each ending in `else Hold(ReasonName)` or `else Reject(ReasonName)`. The compiler resolves the predicates in the defining module. The library cannot bind a register, read the approval flag, choose an operation or grant a write.
 
 Import the public name explicitly and place `use Name` once in the application guard. The compiler checks each field's source and type and each reason against the application's `Reason` cases. Extra application fields remain available to its own rules. Checks run in source order at the point of use. The first failure ends the decision. A malformed library contract reports `ST220`. A missing or duplicate guard, incompatible application or excessive expansion reports `ST221`. The guard body is limited to 128 statements after expansion. A shared guard generates functions, so the restriction on preceding functions for sensitive guards also applies here.
+
+### Generated guard tests
+
+M37 compares a reviewed rule with a candidate offline. Run `stane generate REFERENCE.stane CANDIDATE.stane SEED OUTPUT.stane` with an unsigned 64-bit seed. The [one-penny example](guides/generated-tests.md) uses the reference guard as the expected behaviour. The candidate may be correct if the change was intentional. Review the difference before adopting the expectation.
+
+Use compatible stand-alone guards with the same entry name, register, destination, operation, permit lifetime and signatures. Only public `Bool`, `Int`, unit and bounded integer fields are supported. Count at most eight fields including approval. If any field is numeric, at most four can be Boolean. A sensitive guard is ineligible. No fixture supplies live facts or approvals.
+
+1. For Boolean-only inputs, enumerate all combinations once, up to 256. For numeric inputs, collect at most 32 distinct boundary values from the declarations, their representable neighbours and −1, 0 and 1. Use the seed to order the probes. Clamp them to the applicable domain. Exercise each boundary under all Boolean combinations, then sample up to 64 mixed cases. This gives at most 576 comparisons before reduction.
+2. On the first disagreement, move individual fields towards zero within their domain. Keep a change only if it preserves both exact outcomes, including reasons. Reduction is bounded and may leave a smaller witness undiscovered.
+3. Verify that the reduced scenario actually fails against the candidate. Write its declarations and the synthetic case, including the seed and reference expectation, to a new file. Replay with `stane scenario OUTPUT.stane`. Protect the file like the source.
+
+Exit 0 means no sampled difference, 1 reports a reproducible disagreement and 2 reports an error. Keep both original sources and the compiler version to repeat the same search. Passing a finite set of probes does not establish equivalence. No action is dispatched.
 
 ### Decision Engine
 
@@ -422,9 +434,24 @@ Load each dependency once per component graph. A linked application loads the ta
 
 `program::compile` and `check_source` remain byte-only. Use `program::load` for an importing file. Pure programs, guard applications and file-based agent tasks support imports. Use `tasks::load` or `application::load` for these entries. Legacy managed workflows still use self-contained source. To install a guard with dependencies the Linux writer verifies the lock and preserves the reviewed source graph. `program::archive` captures the application and imports. `program::compile_archive` validates the package without reading current files. Invalid archives can report `ST142`. There is no remote registry or automatic trust in an agent-supplied lock.
 
+### Local packages
+
+M38 adds an offline [package workflow](guides/packages.md) for typed pure programs, libraries and guards. The package name is a portable lower-case module component matching the stem of `NAME.stane`. Place a UTF-8 manifest of at most 32 KiB beside it as `NAME.stane.package`. Start with `package NAME X.Y.Z`. Follow with one `dependency MODULE X.Y.Z` line per reachable import, including transitive imports, in lexical module order. Each version component is a decimal unsigned 32-bit integer in its shortest form. There is no version resolution.
+
+| Command | Contract |
+| --- | --- |
+| `stane package inspect ENTRY` | Verify the existing import lock and manifest. Show versions and the permissions implied by the checked program. |
+| `stane package pin ENTRY NEW_PIN` | Create a new review candidate binding the manifest, entry, exact dependency snapshot and permission inventory. The pin contains source bytes. Protect it like the source. |
+| `stane package verify ENTRY PIN` | Compare with a separately trusted pin. Refuse a changed package even if the distributor also refreshed its import lock. |
+| `stane package install ENTRY PIN NEW_DIR` | Verify before installation. Copy only the reviewed graph, lock where needed, manifest and entry into a new directory under an operator-controlled parent. |
+
+The permission inventory describes requests such as reading register facts, screening an input or requesting a named write at a destination with a time limit. It grants no authority. Installation runs no package code. Keep the reviewed pin independent of the distributor and verify installed sources before use. Ordinary module loading continues to enforce the dependency lock. It does not automatically consult the package pin.
+
+Invalid package declarations use `ST143`, changed bytes or versions use `ST144` and permission changes use `ST145`. Source, type or import-lock errors can stop verification earlier. Existing programs can continue to use local modules without a manifest.
+
 ### Proposed distribution model
 
-The older `use` grammar in [language.ebnf](grammar/language.ebnf) belongs to the proposed application edition. Versioned distribution and approved package inventories remain open. The current executable grammar is [program.ebnf](grammar/program.ebnf).
+The older `use` grammar in [language.ebnf](grammar/language.ebnf) belongs to the proposed application edition. Remote registries and automatic dependency resolution remain open. The current executable grammar is [program.ebnf](grammar/program.ebnf).
 
 ## 5. Types and values
 
@@ -497,17 +524,30 @@ Check every adapter binding before the first dispatch. Declare 1–16 calls and 
 
 `stane check FILE` checks the whole task including mock order without dispatch. `stane task FILE` uses only its recorded fixture. An embedding host may implement the [adapter trait](../src/tasks/mod.rs) and explicitly call `Task::run`. See [the failure tests](../tests/tasks.rs).
 
+### Parallel task readers
+
+M36 permits one pair of independent reads at a task step. For example, `let checks = parallel { ask Ledger<Bool>(quote), ask Budget<Bool>(quote) }` binds a `List<Bool>` containing the ledger answer first and the budget answer second. An optional `assert` after the pair sees the entire list. See [the lesson](guides/concurrency.md) and [grammar](grammar/program.ebnf).
+
+- Both agents must be distinct, declared and allowed by the current task. Both read the same latest value and return the same checked reply type. A pair cannot delegate, perform a write or transfer a permit. `parallel` is contextual after the assignment. Existing sequential calls keep their syntax.
+- Count two calls on that path. Debit two copies of the canonical input before dispatch. Split the remaining output allowance evenly, giving any odd byte to the first reader. Each reader needs at least one byte. An oversized reply invalidates the pair even if the other reader has space left. Only the bytes used by a successful pair count against the next step.
+- The host must opt in through `Adapter::reader` and bind every potential recipient before dispatch. A [reader](../src/tasks/parallel.rs) receives one bounded request and reply sink. The adapter must enforce read-only credentials, timeouts and recipient identity. The language cannot police side effects inside a host implementation.
+- Join both reads before consuming either result. Validate both replies and preserve declaration order regardless of completion order. Mocks also use declaration order. On failure or observed cancellation, publish no result to the next step. The parent retains control of input replacement and withdrawal. Cancellation cannot retract bytes already sent or interrupt a blocked transport.
+
 ### Linked applications
 
-The executable [application grammar](grammar/program.ebnf) links one named task, one named guard and one permitted operation. [ProcessInvoice](../tests/fixtures/applications/invoices/main.stane) is a complete entry. A task may also contain child tasks and import pure declarations. The application contains no principal, model endpoint, credential, register values or live grant.
+The executable [application grammar](grammar/program.ebnf) links one named task, an optional checked handoff, one named guard and one permitted operation. Compare [ProcessInvoice](../tests/fixtures/applications/invoices/main.stane) with [RouteRepair](../examples/composition/main.stane). A task may also contain child tasks and import pure declarations. The application contains no principal, model endpoint, credential, register values or live grant.
 
-1. Resolve both components beside the application. A filename has a stem of 1–64 ASCII letters, digits, underscores or hyphens and the literal suffix `.stane`. Components must be distinct. The loader checks regular files, component import graphs and existing locks. Loading never refreshes locks. Trusted operators must approve the entry sources as well as their dependencies. Locks cover imports only.
-2. Resolve the named task and guard and compare the declared action with the guard's operation. This version supports one public scalar `Args` record or `Result<Args, E>` where `E` is an enum with unit cases. The public name `Args` and every field name and type must match the guard exactly at this boundary. Ordinary module type identity remains nominal. The single-check sensitive path continues to use its dedicated writer. A linked application rejects a guard that requires that path.
-3. `run Task(input)` consumes the input supplied by the host. A direct record or `Ok(args)` produces an immutable proposal. `Err(why)` ends the application as `Stopped(why)` before evaluating a guard. An invalid reply or transport fault is an execution error. It cannot become a normal stop or a permit.
+1. Resolve all components beside the application. A filename has a stem of 1–64 ASCII letters, digits, underscores or hyphens and the literal suffix `.stane`. Components must be distinct. The loader checks regular files, component import graphs and existing locks. Loading never refreshes locks. Trusted operators must approve the entry sources as well as their dependencies. Locks cover imports only.
+2. Resolve the named task and guard and compare the declared action with the guard's operation. A direct link takes one public scalar `Args` record or `Result<Args, E>` where `E` is an enum with unit cases. A checked link takes a draft record or its corresponding `Result` and applies the named handoff. The final public name `Args` and every field name and type must match the guard exactly. Ordinary module type identity remains nominal. A linked application rejects guards requiring the dedicated sensitive writer.
+3. `run Task(input)` consumes the input supplied by the host. A record or `Ok(record)` proceeds to the handoff if present, producing an immutable proposal. `Err(why)` ends the application as `Stopped(why)` before handoff or guard evaluation. An invalid reply or transport fault is an execution error. It cannot become a normal stop or a permit.
 4. `evaluate Guard(proposal)` gets facts and the approval state from the host. Checks still run in source order. `Hold(reason)` and `Reject(reason)` must return the original outcome and reason. All three arms must appear exactly once. The additional host check blocks an attempted apply without approval as `Hold(ApprovalMissing)`.
 5. Only the `Apply` arm introduces a permit. A permit has no literal syntax, wire representation or ordinary value type. It cannot enter an agent message, field, function argument, return value or child loan. The only valid consumers are `perform Operation(proposal) using permit` and `cancel permit`. A successful dispatch expression returns its receipt directly or binds one immutable receipt which must be returned immediately. Cancellation returns `Cancelled`. An application must have at least one syntactic perform path.
 6. An Apply arm can branch on a public Boolean field of that same proposal, optionally negated with `not`. Both branches must terminate. An omitted `else` uses the remaining statements as the false path. At most 16 conditions may nest. The checker visits both arms even when a mock always selects one. Each path consumes or cancels the permit exactly once. Two mutually exclusive uses are valid. A sequential second use fails.
 7. The [Rust API](../src/application/mod.rs) moves the proposal into evaluation and consumes the permit with a single callback. The callback receives the pinned guard and unchanged arguments. It represents a request to an independently controlled writer. It cannot establish freshness or exclusive authority across separate executions. The Linux adapter rechecks the guard archive and current revision in the submission transaction. The writer also checks the principal, current grant, evidence, exact arguments, version and prior use. A separate approved revision is necessary for a changed proposal.
+
+**Checked link.** Declare `handoff prepare from "prepare.stane"` between task and guard, name the guard's destination in `allow { QueueInspection on inspectionQueue }` and bind `let proposal = prepare(draft)` immediately after the task. The standalone handoff must name this function, task as source and guard as receiver. The successful task schema must equal its input schema. The handoff input declares the privacy labels. It must project fully public guard arguments. The guard, branch and permit may use only the projection. An unsupported handoff, sensitive output, wrong route or incompatible schema gives `ST340`, `ST341`, `ST342` or `ST120` respectively. Evaluation failure gives `ST407` before dispatch.
+
+**Live authority.** A host calls `Application::propose_on` with a separately authorised task, function, guard, operation and destination. A mismatch or missing handoff fails before adapter access. The direct `propose` rejects checked links. The host must also trust the source revision, check the frozen handoff and installed guard archives, and keep the task adapters inside the private boundary. Name matching cannot authenticate a revision. See the [repair walkthrough](guides/composition.md).
 
 **Application tests.** Place `scenario` blocks after the application. Give each a distinct, single-line title, explicit synthetic `facts`, Boolean `approved` and exact `expect`. The recorded task supplies the request. One suite runs the mock once and binds its result to each case independently. Expectations may name `Apply(operation)`, `Hold(reason)`, `Reject(reason)`, `Stopped(case)` or `Cancelled`. A fixture requires a task mock. Up to 128 cases are accepted. The observer reports titles, decisions and error codes. Neither `stane scenario` nor `stane test` installs a rule, contacts an agent or spends a grant.
 
@@ -703,7 +743,7 @@ A proposed command-line entry takes one UTF-8 JSON object whose keys exactly mat
 
 ### Pure built-ins
 
-These 12 functions run in M9. `T` denotes one element type in a signature. Built-in names cannot be redeclared at the top level. They have no clock, environment, network or broker access. See the [implementation](../src/program/builtins.rs) and [tests](../tests/stdlib.rs).
+These functions run in typed programs. `T` denotes one element type in a signature. Built-in names cannot be redeclared at the top level. They have no clock, environment, network or broker access. See the [implementation](../src/program/builtins.rs) and [tests](../tests/stdlib.rs).
 
 | Signature | Meaning |
 | --- | --- |
@@ -720,7 +760,24 @@ These 12 functions run in M9. `T` denotes one element type in a signature. Built
 | `abs(Int) -> Int` | Absolute value. The minimum signed integer fails with `ST202`. |
 | `parse_int(Text) -> Option<Int>` | Parse an optional minus and ASCII decimal digits within the signed 64-bit range. `-0` is valid. Leading zeroes on longer numbers, whitespace, a plus, fractions and overflow return `None`. |
 
-The broader task design also proposes `append` and `show`. Neither function is available in M9. The empty list `[]` needs a type before a call such as `len(xs)`.
+The broader task design also proposes `append` and `show`. Neither function is available in typed programs. The empty list `[]` needs a type before a call such as `len(xs)`.
+
+#### Text and calendar validation (M35)
+
+| Signature | Meaning |
+| --- | --- |
+| `ends_with(Text, Text) -> Bool` | Exact, case-sensitive suffix test. The empty suffix matches. |
+| `is_ascii_digits(Text) -> Bool` | One or more digits from `0` to `9`. Leading zeroes are allowed. No numeric conversion or range check. |
+| `is_valid_date(Text) -> Bool` | Exactly `YYYY-MM-DD`, years 0001–9999, using Gregorian month lengths throughout. A leap year is divisible by four, except centuries unless divisible by 400. |
+| `is_valid_time(Text) -> Bool` | Exactly `HH:MM:SS`, hours 00–23, minutes and seconds 00–59. |
+| `is_valid_timestamp(Text) -> Bool` | Exactly `YYYY-MM-DDTHH:MM:SSZ` with a valid date and time, uppercase `T` and UTC marker `Z`. |
+| `timestamp_before(Text, Text) -> Option<Bool>` | `None` if either timestamp is invalid. Otherwise `Some(true)` if the first instant precedes the second and `Some(false)` for equal or later instants. |
+
+Use ASCII digits and the literal separators shown. No trimming, offsets, fractional seconds, leap seconds or conversion from local time. Text stays within 1,024 UTF-8 bytes. Date, time and timestamp checks reject other lengths before inspecting individual fields. Timestamp ordering compares two validated, fixed-width UTC values. Evaluation budgets and [handoff sensitivity](#checked-handoffs) apply to all six functions.
+
+For [evidence expiry](guides/validation.md), supply the decision instant as a trusted fact. Use `match` to distinguish an invalid comparison or `recover(timestamp_before(checkedAt, expiresAt), false)` when either invalid value must stop the action. A syntactically valid timestamp provides no guarantee of origin or freshness.
+
+**Migration.** The six names above are now reserved wherever the compiler requires declarations distinct from built-ins (`ST110`). Rename conflicting declarations and update callers before deploying. Record field names remain available. Incorrect argument counts or types fail at compile time (`ST120`). The existing call grammar and `stane "0.1"` contract edition are unchanged.
 
 ## 15. Diagnostics and conformance
 
