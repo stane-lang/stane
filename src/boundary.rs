@@ -53,7 +53,34 @@ fn valid_atom(value: &str) -> bool {
 /// Held by trusted host code for the entire read. It confers no data access by itself.
 #[must_use = "dropping the guard ends the shared borrow"]
 pub struct ReadGuard {
-    _lock: File,
+    lock: File,
+}
+
+impl Drop for ReadGuard {
+    fn drop(&mut self) {
+        // A concurrent process launch can briefly duplicate this descriptor.
+        // End our loan now, without waiting for the last duplicate to close.
+        // If unlock fails, closing the file remains the fallback.
+        let _ = self.lock.unlock();
+    }
+}
+
+// A child process starting on another thread can briefly keep a copy of a
+// descriptor. Reproduce that lifetime without depending on scheduler timing.
+#[cfg(all(test, target_os = "linux"))]
+#[test]
+fn the_last_read_guard_releases_a_loan_even_with_a_duplicate_descriptor() {
+    let path = std::env::temp_dir().join(format!("stane-guard-{}.lock", std::process::id()));
+    let reader = File::create_new(&path).unwrap();
+    let writer = OpenOptions::new().read(true).write(true).open(&path).unwrap();
+    fs::remove_file(&path).unwrap();
+    reader.lock_shared().unwrap();
+    let duplicate = reader.try_clone().unwrap();
+    let guard = ReadGuard { lock: reader };
+    assert!(matches!(writer.try_lock(), Err(fs::TryLockError::WouldBlock)));
+    drop(guard);
+    writer.try_lock().unwrap();
+    drop(duplicate);
 }
 
 fn parse(bytes: &[u8], limit: usize) -> Result<Request<'_>, Reason> {
@@ -259,7 +286,7 @@ impl Broker {
             Access::Exclusive => true,
             Access::Deny => return Err(Reason::PolicyDenied),
         };
-        let guard = ReadGuard { _lock: self.lock(id, exclusive)? };
+        let guard = ReadGuard { lock: self.lock(id, exclusive)? };
         if self.policy()?.1 != source {
             return Err(Reason::PolicyDenied);
         }

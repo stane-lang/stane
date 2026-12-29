@@ -1,6 +1,6 @@
 # Stane language specification
 
-**Working draft · preview edition `next` · 27 December 2026**
+**Working draft · preview edition `next` · 28 December 2026**
 
 [Overview](../README.md) · [Executable grammar](grammar/program.ebnf) · [Roadmap](ROADMAP.md)
 
@@ -51,7 +51,7 @@ The words **must**, **must not** and **may** describe observable requirements an
 
 A **pure function** depends only on its arguments, local computation and pure functions. A **task** may additionally request effects. An **effect** is one model request or one managed tool operation. A **host** is the process or service responsible for executing a bound program. A **broker** is the host component that decides and dispatches those effects. Implementations may arrange their internals differently if the same observable rules hold.
 
-The preview has sequential execution, finite call graphs and bounded iteration. It has no implicit I/O, reflection, arbitrary native imports, background jobs, concurrency, recursion, exceptions, shell strings, dynamic tool selection or automatic retry.
+The preview has finite call graphs and bounded iteration. Execution is sequential except for an [explicit pair of task readers](#parallel-task-readers). It has no implicit I/O, reflection, arbitrary native imports, background jobs, recursion, exceptions, shell strings, dynamic tool selection or automatic retry.
 
 ## 2. A complete task
 
@@ -218,6 +218,18 @@ The compiler builds an assertion against the same pure decision entry used by th
 **Library guards.** A module can publish `pub guard Name`. Supply a `request` field block, a `facts` block or both in that order. Each supplied block declares 1–32 scalar fields. Names are distinct across both blocks and exclude `approved`. Write 1–16 ordered `require` checks, each ending in `else Hold(ReasonName)` or `else Reject(ReasonName)`. The compiler resolves the predicates in the defining module. The library cannot bind a register, read the approval flag, choose an operation or grant a write.
 
 Import the public name explicitly and place `use Name` once in the application guard. The compiler checks each field's source and type and each reason against the application's `Reason` cases. Extra application fields remain available to its own rules. Checks run in source order at the point of use. The first failure ends the decision. A malformed library contract reports `ST220`. A missing or duplicate guard, incompatible application or excessive expansion reports `ST221`. The guard body is limited to 128 statements after expansion. A shared guard generates functions, so the restriction on preceding functions for sensitive guards also applies here.
+
+### Generated guard tests
+
+M37 compares a reviewed rule with a candidate offline. Run `stane generate REFERENCE.stane CANDIDATE.stane SEED OUTPUT.stane` with an unsigned 64-bit seed. The [one-penny example](guides/generated-tests.md) uses the reference guard as the expected behaviour. The candidate may be correct if the change was intentional. Review the difference before adopting the expectation.
+
+Use compatible stand-alone guards with the same entry name, register, destination, operation, permit lifetime and signatures. Only public `Bool`, `Int`, unit and bounded integer fields are supported. Count at most eight fields including approval. If any field is numeric, at most four can be Boolean. A sensitive guard is ineligible. No fixture supplies live facts or approvals.
+
+1. For Boolean-only inputs, enumerate all combinations once, up to 256. For numeric inputs, collect at most 32 distinct boundary values from the declarations, their representable neighbours and −1, 0 and 1. Use the seed to order the probes. Clamp them to the applicable domain. Exercise each boundary under all Boolean combinations, then sample up to 64 mixed cases. This gives at most 576 comparisons before reduction.
+2. On the first disagreement, move individual fields towards zero within their domain. Keep a change only if it preserves both exact outcomes, including reasons. Reduction is bounded and may leave a smaller witness undiscovered.
+3. Verify that the reduced scenario actually fails against the candidate. Write its declarations and the synthetic case, including the seed and reference expectation, to a new file. Replay with `stane scenario OUTPUT.stane`. Protect the file like the source.
+
+Exit 0 means no sampled difference, 1 reports a reproducible disagreement and 2 reports an error. Keep both original sources and the compiler version to repeat the same search. Passing a finite set of probes does not establish equivalence. No action is dispatched.
 
 ### Decision Engine
 
@@ -512,6 +524,15 @@ Check every adapter binding before the first dispatch. Declare 1–16 calls and 
 
 `stane check FILE` checks the whole task including mock order without dispatch. `stane task FILE` uses only its recorded fixture. An embedding host may implement the [adapter trait](../src/tasks/mod.rs) and explicitly call `Task::run`. See [the failure tests](../tests/tasks.rs).
 
+### Parallel task readers
+
+M36 permits one pair of independent reads at a task step. For example, `let checks = parallel { ask Ledger<Bool>(quote), ask Budget<Bool>(quote) }` binds a `List<Bool>` containing the ledger answer first and the budget answer second. An optional `assert` after the pair sees the entire list. See [the lesson](guides/concurrency.md) and [grammar](grammar/program.ebnf).
+
+- Both agents must be distinct, declared and allowed by the current task. Both read the same latest value and return the same checked reply type. A pair cannot delegate, perform a write or transfer a permit. `parallel` is contextual after the assignment. Existing sequential calls keep their syntax.
+- Count two calls on that path. Debit two copies of the canonical input before dispatch. Split the remaining output allowance evenly, giving any odd byte to the first reader. Each reader needs at least one byte. An oversized reply invalidates the pair even if the other reader has space left. Only the bytes used by a successful pair count against the next step.
+- The host must opt in through `Adapter::reader` and bind every potential recipient before dispatch. A [reader](../src/tasks/parallel.rs) receives one bounded request and reply sink. The adapter must enforce read-only credentials, timeouts and recipient identity. The language cannot police side effects inside a host implementation.
+- Join both reads before consuming either result. Validate both replies and preserve declaration order regardless of completion order. Mocks also use declaration order. On failure or observed cancellation, publish no result to the next step. The parent retains control of input replacement and withdrawal. Cancellation cannot retract bytes already sent or interrupt a blocked transport.
+
 ### Linked applications
 
 The executable [application grammar](grammar/program.ebnf) links one named task, one named guard and one permitted operation. [ProcessInvoice](../tests/fixtures/applications/invoices/main.stane) is a complete entry. A task may also contain child tasks and import pure declarations. The application contains no principal, model endpoint, credential, register values or live grant.
@@ -718,7 +739,7 @@ A proposed command-line entry takes one UTF-8 JSON object whose keys exactly mat
 
 ### Pure built-ins
 
-These 12 functions run in M9. `T` denotes one element type in a signature. Built-in names cannot be redeclared at the top level. They have no clock, environment, network or broker access. See the [implementation](../src/program/builtins.rs) and [tests](../tests/stdlib.rs).
+These functions run in typed programs. `T` denotes one element type in a signature. Built-in names cannot be redeclared at the top level. They have no clock, environment, network or broker access. See the [implementation](../src/program/builtins.rs) and [tests](../tests/stdlib.rs).
 
 | Signature | Meaning |
 | --- | --- |
@@ -735,7 +756,24 @@ These 12 functions run in M9. `T` denotes one element type in a signature. Built
 | `abs(Int) -> Int` | Absolute value. The minimum signed integer fails with `ST202`. |
 | `parse_int(Text) -> Option<Int>` | Parse an optional minus and ASCII decimal digits within the signed 64-bit range. `-0` is valid. Leading zeroes on longer numbers, whitespace, a plus, fractions and overflow return `None`. |
 
-The broader task design also proposes `append` and `show`. Neither function is available in M9. The empty list `[]` needs a type before a call such as `len(xs)`.
+The broader task design also proposes `append` and `show`. Neither function is available in typed programs. The empty list `[]` needs a type before a call such as `len(xs)`.
+
+#### Text and calendar validation (M35)
+
+| Signature | Meaning |
+| --- | --- |
+| `ends_with(Text, Text) -> Bool` | Exact, case-sensitive suffix test. The empty suffix matches. |
+| `is_ascii_digits(Text) -> Bool` | One or more digits from `0` to `9`. Leading zeroes are allowed. No numeric conversion or range check. |
+| `is_valid_date(Text) -> Bool` | Exactly `YYYY-MM-DD`, years 0001–9999, using Gregorian month lengths throughout. A leap year is divisible by four, except centuries unless divisible by 400. |
+| `is_valid_time(Text) -> Bool` | Exactly `HH:MM:SS`, hours 00–23, minutes and seconds 00–59. |
+| `is_valid_timestamp(Text) -> Bool` | Exactly `YYYY-MM-DDTHH:MM:SSZ` with a valid date and time, uppercase `T` and UTC marker `Z`. |
+| `timestamp_before(Text, Text) -> Option<Bool>` | `None` if either timestamp is invalid. Otherwise `Some(true)` if the first instant precedes the second and `Some(false)` for equal or later instants. |
+
+Use ASCII digits and the literal separators shown. No trimming, offsets, fractional seconds, leap seconds or conversion from local time. Text stays within 1,024 UTF-8 bytes. Date, time and timestamp checks reject other lengths before inspecting individual fields. Timestamp ordering compares two validated, fixed-width UTC values. Evaluation budgets and [handoff sensitivity](#checked-handoffs) apply to all six functions.
+
+For [evidence expiry](guides/validation.md), supply the decision instant as a trusted fact. Use `match` to distinguish an invalid comparison or `recover(timestamp_before(checkedAt, expiresAt), false)` when either invalid value must stop the action. A syntactically valid timestamp provides no guarantee of origin or freshness.
+
+**Migration.** The six names above are now reserved wherever the compiler requires declarations distinct from built-ins (`ST110`). Rename conflicting declarations and update callers before deploying. Record field names remain available. Incorrect argument counts or types fail at compile time (`ST120`). The existing call grammar and `stane "0.1"` contract edition are unchanged.
 
 ## 15. Diagnostics and conformance
 

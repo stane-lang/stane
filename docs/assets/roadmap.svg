@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 852" width="1400" height="852" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 930" width="1400" height="930" role="img" aria-labelledby="title desc">
 <title id="title">Stane language roadmap</title>
-<desc id="desc">The language preview includes M1 through M34. M35 through M38 are proposed. Live Copilot Studio and paired Ollama trials are pending.</desc>
+<desc id="desc">The language preview includes M1 through M34. M35 through M42 are proposed, starting with the standard library. Live Copilot Studio and paired Ollama trials are pending.</desc>
 <defs>
   <linearGradient id="sky" x2=".96" y2=".25"><stop stop-color="#0b111e"/><stop offset="1" stop-color="#21304a"/></linearGradient>
   <linearGradient id="stone" x2=".35" y2="1"><stop stop-color="#c9d9ec"/><stop offset="1" stop-color="#596d8b"/></linearGradient>
@@ -16,7 +16,7 @@
   .row{font-size:26px;fill:#edf3ff}
   </style>
 </defs>
-<rect width="1400" height="852" fill="#0b1120"/>
+<rect width="1400" height="930" fill="#0b1120"/>
 <rect width="1400" height="287" fill="url(#sky)"/>
 <g fill="#a6b7cf" opacity=".55">
   <circle cx="607" cy="49" r="2"/><circle cx="738" cy="106" r="2"/><circle cx="1195" cy="40" r="2"/><circle cx="887" cy="73" r="2"/><circle cx="785" cy="34" r="2"/><circle cx="1160" cy="95" r="2"/><circle cx="1320" cy="40" r="2"/>
@@ -42,10 +42,10 @@
   <circle cx="59" cy="241" r="9"/><circle cx="240" cy="215" r="9"/><circle cx="444" cy="227" r="9"/><circle cx="671" cy="186" r="9"/><circle cx="956" cy="134" r="12"/>
 </g>
 <circle cx="1337" cy="82" r="8" stroke="#fff" stroke-width="3" fill="#22314b"/>
-<g class="k"><text x="56" y="280">M01</text><text x="919" y="199">M34</text><text x="1347" y="54" text-anchor="end">M38</text></g>
-<path d="M55 364H1345 M748 315V753 M55 774H1345" stroke="#2c3950" stroke-width="2"/>
+<g class="k"><text x="56" y="280">M01</text><text x="919" y="199">M34</text><text x="1347" y="54" text-anchor="end">M42</text></g>
+<path d="M55 364H1345 M748 315V835 M55 852H1345" stroke="#2c3950" stroke-width="2"/>
 <text x="55" y="340" class="k" style="fill:#81e3d1">IMPLEMENTED IN PREVIEW</text>
-<text x="794" y="340" class="k" style="fill:#bacbe6">PREVIEW AND PROPOSALS</text>
+<text x="794" y="340" class="k" style="fill:#bacbe6">PROPOSED MILESTONES</text>
 <text x="55" y="408" class="id">M01–07</text><text x="189" y="408" class="h">Language foundations</text>
 <text x="189" y="438" class="s">Typed decisions, tests and a local API</text>
 <text x="55" y="486" class="id">M08–16</text><text x="189" y="486" class="h">Agents and tools</text>
@@ -53,17 +53,20 @@
 <text x="55" y="564" class="id">M17–22</text><text x="189" y="564" class="h">Reusable controls</text>
 <text x="189" y="594" class="s">Guards, sensitive fields and scenarios</text>
 <text x="55" y="642" class="id">M23–28</text><text x="189" y="642" class="h">Review and evaluation</text>
-<text x="189" y="672" class="s">Delegation, diagnostics and the desktop app</text>
+<text x="189" y="672" class="s">Delegation, diagnostics and guard coverage</text>
 <text x="55" y="720" class="id">M29–31</text><text x="189" y="720" class="h">Linked applications</text>
 <text x="189" y="750" class="s">Branching and single-use permits</text>
-<text x="794" y="409" class="id">M32</text><text x="886" y="409" class="row" style="fill:#81e3d1">✓ Domain types and units</text>
-<text x="794" y="463" class="id">M33</text><text x="886" y="463" class="row" style="fill:#81e3d1">✓ Generics and collections</text>
-<text x="794" y="517" class="id">M34</text><text x="886" y="517" class="row" style="fill:#81e3d1">✓ Information flow</text>
-<text x="794" y="571" class="n">M35</text><text x="886" y="571" class="row">Standard library</text>
-<text x="794" y="625" class="n">M36</text><text x="886" y="625" class="row">Controlled concurrency</text>
-<text x="794" y="679" class="n">M37</text><text x="886" y="679" class="row">Generated tests</text>
-<text x="794" y="733" class="n">M38</text><text x="886" y="733" class="row">Packages</text>
-<circle cx="65" cy="814" r="7" fill="#f8c780"/>
-<text x="87" y="822" class="k" style="fill:#f8c780">STILL TO TEST</text>
-<text x="347" y="823" class="s">Live Copilot Studio integration and a comparison of two local Ollama models</text>
+<text x="55" y="798" class="id">M32–34</text><text x="189" y="798" class="h">Typed handoffs</text>
+<text x="189" y="828" class="s">Units, generics and sensitive fields</text>
+<text x="794" y="408" class="n">M35</text><text x="886" y="408" class="row">Standard library</text>
+<text x="794" y="468" class="n">M36</text><text x="886" y="468" class="row">Controlled concurrency</text>
+<text x="794" y="528" class="n">M37</text><text x="886" y="528" class="row">Generated tests</text>
+<text x="794" y="588" class="n">M38</text><text x="886" y="588" class="row">Packages</text>
+<text x="794" y="648" class="n">M39</text><text x="886" y="648" class="row">Composable applications</text>
+<text x="794" y="708" class="n">M40</text><text x="886" y="708" class="row">Editor support</text>
+<text x="794" y="768" class="n">M41</text><text x="886" y="768" class="row">Distribution</text>
+<text x="794" y="828" class="n">M42</text><text x="886" y="828" class="row">Language stability</text>
+<circle cx="65" cy="892" r="7" fill="#f8c780"/>
+<text x="87" y="900" class="k" style="fill:#f8c780">STILL TO TEST</text>
+<text x="347" y="901" class="s">Live Copilot Studio integration and a comparison of two local Ollama models</text>
 </svg>
