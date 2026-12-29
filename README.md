@@ -49,6 +49,8 @@ scenario "One penny over the ledger" {
 }
 ```
 
+To try a verified build without installing Rust, follow the [native CLI guide](docs/guides/install.md). The preview archives include this example.
+
 From the repository root with Rust 1.89 or newer, run the examples offline. You need no model, API key or live data.
 
 ```text

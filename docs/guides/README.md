@@ -4,6 +4,8 @@ Start with the [one-penny test](controls.md). The [quick tour](quick-tour.md) in
 
 ## Install the CLI
 
+For a prebuilt preview and a bundled invoice example, [verify a native archive](install.md). To build the full checkout, follow the steps below.
+
 Use Rust 1.89 or newer. Run these commands from the repository root.
 
 ```text

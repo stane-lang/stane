@@ -406,7 +406,12 @@ fn main() -> ExitCode {
     let mut args = env::args_os().skip(1);
     let command = args.next();
     match command.as_deref().and_then(|s| s.to_str()) {
+        Some("--version" | "-V") if args.len() == 0 => {
+            println!("stane {}", env!("CARGO_PKG_VERSION"));
+            return ExitCode::SUCCESS;
+        }
         Some("--help" | "-h") => {
+            println!("stane {} (-V, --version)", env!("CARGO_PKG_VERSION"));
             println!("{USAGE}\nCheck, eval and test never dispatch tools. Managed runs use a local test directory.");
             println!("{PACKAGE_USAGE}");
             return ExitCode::SUCCESS;
