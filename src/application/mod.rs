@@ -1,20 +1,38 @@
-//! Statically link a typed task to a checked guard. There is no writer,
+//! Link a typed task, an optional checked handoff and a guard. There is no writer,
 //! principal, fact provider, or credential in an application source file.
 mod check;
 mod scenarios;
 
-use super::{modules, tasks, Data, Guard, Program, Schema, Type};
+use super::{modules, tasks, Data, Guard, Handoff, Program, Schema, Type};
 use crate::Diagnostic;
 use std::path::Path;
 pub use scenarios::Observation;
 
-#[derive(Debug)]
 pub struct Application {
     plan: check::Plan,
     task: tasks::Task,
+    handoff: Option<Program>,
     policy: Program,
     archive: Vec<u8>,
     tests: Vec<scenarios::Case>,
+}
+
+// Task mocks and program sources can contain values outside the public proposal.
+impl std::fmt::Debug for Application {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Application").field("plan", &self.plan).finish_non_exhaustive()
+    }
+}
+
+/// Independently configured by the host. The receiver is the guard receiving
+/// the handoff, the destination is the writer named by the guard.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Route<'a> {
+    pub source: &'a str,
+    pub function: &'a str,
+    pub receiver: &'a str,
+    pub operation: &'a str,
+    pub destination: &'a str,
 }
 
 pub fn is_entry(bytes: &[u8]) -> bool {
@@ -62,7 +80,7 @@ pub fn load(path: &Path) -> Result<Application, String> {
     load_buffer(path, &source)
 }
 
-/// Check an unsaved entry against its saved sibling task, guard and locks.
+/// Check an unsaved entry against its saved siblings and locks.
 pub fn load_buffer(path: &Path, source: &[u8]) -> Result<Application, String> {
     let diagnostic = |d| locate(path, source, d);
     let (plan, end) = split(source).map_err(&diagnostic)?;
@@ -78,29 +96,48 @@ pub fn load_buffer(path: &Path, source: &[u8]) -> Result<Application, String> {
     }
     let args = policy.schema(&Type::Record("Args".into()));
     let output = task.output_schema();
-    let mut stops = Vec::new();
-    let valid = match &output {
+    let (result, stops) = match &output {
         Schema::Tagged { name, variants } if name == "Result" => {
             match (variants.get("Ok"), variants.get("Err")) {
-                (Some(Some(ok)), Some(Some(Schema::Enum { variants, .. }))) => {
-                    stops = variants.clone();
-                    args_shape(ok, &args)
-                }
-                _ => false,
+                (Some(Some(ok)), Some(Some(Schema::Enum { variants, .. }))) => (ok, variants.as_slice()),
+                _ => return Err("ST120 expected Result<record, unit enum>".into()),
             }
         }
-        direct => args_shape(direct, &args),
+        direct => (direct, &[][..]),
     };
-    if !valid {
-        return Err("ST120 task must produce matching Args or Result<Args, unit enum>".into());
-    }
+    let handoff = if let Some(binding) = &plan.handoff {
+        let program = modules::load(&path.with_file_name(&binding.file))?;
+        let issue = |code, message: &str| diagnostic(Diagnostic::new(
+            code, binding.at, binding.at + binding.function.len(), message,
+        ));
+        let route = program.handoff().ok_or_else(|| issue("ST340", "expected a checked handoff"))?;
+        if route.function != binding.function || route.source != task.name()
+            || route.destination != guard.name || binding.destination != guard.destination {
+            return Err(issue("ST342", "handoff or protected destination does not match the application route"));
+        }
+        // Handoffs already reject nested labels hidden under public fields.
+        // A regular guard and permit can only carry a fully public projection.
+        if !route.public_output() {
+            return Err(issue("ST341", "a guard may receive only public handoff fields"));
+        }
+        let (input, proposal) = program.handoff_signature().expect("checked handoff");
+        if *result != input || proposal != args {
+            return Err(issue("ST120", "handoff must accept the task result record and return the guard's Args"));
+        }
+        Some(program)
+    } else {
+        if !args_shape(result, &args) {
+            return Err("ST120 task must produce matching Args or Result<Args, unit enum>".into());
+        }
+        None
+    };
     plan.check_fields(|key| policy.types["Args"].get(key) == Some(&Type::Bool))
         .map_err(&diagnostic)?;
-    let tests = scenarios::parse(source, end, &policy, &stops).map_err(diagnostic)?;
+    let tests = scenarios::parse(source, end, &policy, stops).map_err(diagnostic)?;
     if !tests.is_empty() && !task.has_mock() {
         return Err("ST330 application scenarios require a recorded task mock".into());
     }
-    Ok(Application { plan, task, policy, archive, tests })
+    Ok(Application { plan, task, handoff, policy, archive, tests })
 }
 
 impl Application {
@@ -108,11 +145,48 @@ impl Application {
     pub fn guard(&self) -> &Guard { self.policy.guard().expect("checked guard") }
     pub fn guard_archive(&self) -> &[u8] { &self.archive }
     pub fn task(&self) -> &tasks::Task { &self.task }
+    pub fn handoff(&self) -> Option<&Handoff> {
+        self.handoff.as_ref().and_then(Program::handoff)
+    }
+    /// Handoffs are standalone, so their complete archive is the one frozen
+    /// source. Compare this with the reviewed copy to pin the labels and code.
+    pub fn handoff_archive(&self) -> Option<&[u8]> {
+        Some(self.handoff.as_ref()?.sources.0.first()?.1.as_ref())
+    }
 
-    /// Run with a host-selected adapter. Check revocation before and after
-    /// each call. On an interrupted call the host must reconcile its attempt.
+    /// Direct task-to-guard application. A handoff requires propose_on.
     pub fn propose(&self, input: &[u8], adapter: &mut (impl tasks::Adapter + ?Sized),
                    current: impl Fn() -> bool) -> Result<Proposal<'_>, String> {
+        if self.handoff.is_some() {
+            return Err("ST342 supply an independently approved handoff route".into());
+        }
+        self.run(input, adapter, current)
+    }
+
+    /// Check the approved route before even consulting the adapter. Don't
+    /// derive this approval from the application being checked or its data.
+    /// Names alone don't identify a revision. Also verify the reviewed code
+    /// and the writer's installed guard before allowing a live operation.
+    pub fn propose_on(&self, approved: Route<'_>, input: &[u8], adapter: &mut (impl tasks::Adapter + ?Sized),
+                      current: impl Fn() -> bool) -> Result<Proposal<'_>, String> {
+        let declared = self.handoff().map(|h| Route {
+            source: &h.source, function: &h.function, receiver: &h.destination,
+            operation: &self.guard().operation, destination: &self.guard().destination,
+        });
+        if declared != Some(approved) {
+            return Err("ST342 application does not match the approved route".into());
+        }
+        let proposal = self.run(input, adapter, &current)?;
+        if !current() {
+            return Err("ST330 withdrawn before publishing the handoff".into());
+        }
+        Ok(proposal)
+    }
+
+    // Check revocation before and after each call. On an interrupted call
+    // the host must reconcile its attempt.
+    fn run(&self, input: &[u8], adapter: &mut (impl tasks::Adapter + ?Sized),
+           current: impl Fn() -> bool) -> Result<Proposal<'_>, String> {
         let mut owner = self.task.input_owner();
         owner.set(input)?;
         let result = owner.run_checked(adapter, current);
@@ -133,6 +207,15 @@ impl Application {
             }
             data @ Data::Record(_) => Ok(data),
             _ => return Err("ST320 bad task result".into()),
+        };
+        let value = match (value, &self.handoff) {
+            (Ok(record), Some(program)) => {
+                let binding = self.plan.handoff.as_ref().expect("linked handoff");
+                let delivery = program.handoff_data(&binding.function, self.task.name(), &self.guard().name, record)
+                    .map_err(|_| "ST407 handoff evaluation failed")?;
+                Ok(delivery.into_public_data().ok_or("ST341 a guard requires public handoff fields")?)
+            }
+            (other, _) => other,
         };
         Ok(Proposal { app: self, value })
     }

@@ -1,0 +1,2 @@
+package invoice 1.0.0
+dependency finance 1.2.0

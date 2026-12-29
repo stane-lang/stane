@@ -10,7 +10,50 @@ use std::process::ExitCode;
 
 use stane::{check_source, program, workflow, Source, MAX_SOURCE_BYTES};
 
-const USAGE: &str = "Usage: stane check FILE [FILE ...]\n       stane lock FILE\n       stane task FILE\n       stane lint [--deny-warnings] FILE [FILE ...]\n       stane coverage FILE [FILE ...]\n       stane audit-guards ENTRY.stane [ENTRY.stane ...]\n       stane inspect [--sensitive] FILE\n       stane trace MODULE ENTRY [INPUT_FILE]\n       stane fmt [--check] FILE\n       stane diagnostics FILE\n       stane syntax FILE [FILE ...]\n       stane test [FILE_OR_DIR ...]\n       stane scenario FILE_OR_DIR [...]\n       stane serve [--config FILE]\n       stane server <check|doctor|openapi|mcp ROUTE|connector ROUTE> [--config FILE]\n       stane eval MODULE ENTRY [INPUT_FILE]\n       stane preview FILE PRINCIPAL OPERATION DESTINATION REFERENCE CATEGORY REVIEW\n       stane init-demo WORKFLOW POLICY NEW_DIR\n       stane init-tools MODULE POLICY APPROVALS NEW_DIR\n       stane run MODULE DIR WORKFLOW INPUT_FILE\n       stane run WORKFLOW DIR REFERENCE \"BRIEF\"";
+const USAGE: &str = "Usage: stane check FILE [FILE ...]\n       stane lock FILE\n       stane task FILE\n       stane lint [--deny-warnings] FILE [FILE ...]\n       stane coverage FILE [FILE ...]\n       stane audit-guards ENTRY.stane [ENTRY.stane ...]\n       stane inspect [--sensitive] FILE\n       stane trace MODULE ENTRY [INPUT_FILE]\n       stane fmt [--check] FILE\n       stane diagnostics FILE\n       stane syntax FILE [FILE ...]\n       stane test [FILE_OR_DIR ...]\n       stane generate REFERENCE.stane CANDIDATE.stane SEED OUTPUT.stane\n       stane scenario FILE_OR_DIR [...]\n       stane serve [--config FILE]\n       stane server <check|doctor|openapi|mcp ROUTE|connector ROUTE> [--config FILE]\n       stane eval MODULE ENTRY [INPUT_FILE]\n       stane preview FILE PRINCIPAL OPERATION DESTINATION REFERENCE CATEGORY REVIEW\n       stane init-demo WORKFLOW POLICY NEW_DIR\n       stane init-tools MODULE POLICY APPROVALS NEW_DIR\n       stane run MODULE DIR WORKFLOW INPUT_FILE\n       stane run WORKFLOW DIR REFERENCE \"BRIEF\"";
+
+fn generate(args: impl Iterator<Item = std::ffi::OsString>) -> Result<ExitCode, &'static str> {
+    use std::io::Write;
+    let paths: Vec<_> = args.map(PathBuf::from).collect();
+    let [reference, candidate, seed, output] = paths.as_slice() else {
+        return Err("usage: stane generate REFERENCE.stane CANDIDATE.stane SEED OUTPUT.stane");
+    };
+    let seed = seed.to_str().filter(|s| s.bytes().all(|b| b.is_ascii_digit()))
+        .and_then(|s| s.parse::<u64>().ok()).ok_or("expected an unsigned 64-bit decimal seed")?;
+    if output.extension().is_none_or(|ext| ext != "stane")
+        || !matches!(output.symlink_metadata(), Err(e) if e.kind() == io::ErrorKind::NotFound)
+    {
+        return Err("use a new .stane path for the reduced replay");
+    }
+    let read = |path: &Path| {
+        if !path.symlink_metadata().is_ok_and(|meta| meta.is_file()) {
+            return Err("expected a regular guard file");
+        }
+        read_source(path).map_err(|_| "cannot read guard file")
+    };
+    let report = program::generated::compare(&read(reference)?, &read(candidate)?, seed)?;
+    let Some(change) = report.difference else {
+        println!("seed {seed} | {} cases | no decision change in sampled cases", report.cases);
+        return Ok(ExitCode::SUCCESS);
+    };
+    // A replay includes candidate declarations. Create it for the author only.
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    let mut file = options.open(output).map_err(|_| "cannot create new replay file")?;
+    if file.write_all(change.replay.as_bytes()).and_then(|_| file.sync_all()).is_err() {
+        drop(file);
+        let _ = std::fs::remove_file(output);
+        return Err("cannot write replay file");
+    }
+    println!("seed {seed} | cases {} | fields reduced {} | expected {} | observed {} | replay saved",
+        report.cases, change.reductions, change.expected, change.observed);
+    Ok(ExitCode::from(1))
+}
 
 fn read_source(path: &Path) -> io::Result<Vec<u8>> {
     let mut source = Vec::new();
@@ -338,6 +381,27 @@ fn server(args: impl Iterator<Item = std::ffi::OsString>) -> ExitCode {
     ExitCode::from(2)
 }
 
+const PACKAGE_USAGE: &str = "       stane package inspect ENTRY\n       stane package pin ENTRY NEW_PIN\n       stane package verify ENTRY PIN\n       stane package install ENTRY PIN NEW_DIR";
+
+fn package(mut args: impl Iterator<Item = std::ffi::OsString>) -> ExitCode {
+    let mode = args.next();
+    let paths = args.map(PathBuf::from).collect::<Vec<_>>();
+    let result = match (mode.as_deref().and_then(|s| s.to_str()), paths.as_slice()) {
+        (Some("inspect"), [entry]) => program::package::inspect(entry),
+        (Some("pin"), [entry, pin]) => program::package::pin(entry, pin),
+        (Some("verify"), [entry, pin]) => program::package::verify(entry, pin),
+        (Some("install"), [entry, pin, dir]) => program::package::install(entry, pin, dir),
+        _ => {
+            eprintln!("{PACKAGE_USAGE}");
+            return ExitCode::from(2);
+        }
+    };
+    match result {
+        Ok(report) => { print!("{report}"); ExitCode::SUCCESS }
+        Err(message) => { eprintln!("{message}"); ExitCode::from(2) }
+    }
+}
+
 fn main() -> ExitCode {
     let mut args = env::args_os().skip(1);
     let command = args.next();
@@ -349,6 +413,7 @@ fn main() -> ExitCode {
         Some("--help" | "-h") => {
             println!("stane {} (-V, --version)", env!("CARGO_PKG_VERSION"));
             println!("{USAGE}\nCheck, eval and test never dispatch tools. Managed runs use a local test directory.");
+            println!("{PACKAGE_USAGE}");
             return ExitCode::SUCCESS;
         }
         Some(mode @ ("lint" | "coverage")) => {
@@ -359,6 +424,10 @@ fn main() -> ExitCode {
             return guard_checks(paths, mode == "coverage", strict);
         }
         Some("audit-guards") if args.len() > 0 => return audit_guards(args.map(PathBuf::from)),
+        Some("generate") => return generate(args).unwrap_or_else(|message| {
+            eprintln!("{message}");
+            ExitCode::from(2)
+        }),
         Some("trace") if (2..=3).contains(&args.len()) => return evaluate(args, true),
         Some("inspect") if (1..=2).contains(&args.len()) => {
             let labels = args.len() == 2;
@@ -421,6 +490,7 @@ fn main() -> ExitCode {
                 }
             };
         }
+        Some("package") => return package(args),
         Some("lock") if args.len() == 1 => {
             let path = args.next().unwrap();
             let path = Path::new(&path);
@@ -534,10 +604,16 @@ fn main() -> ExitCode {
                 "{name}: syntax OK (Stane next policy {} revision {})",
                 policy.name, policy.revision
             ),
-            Ok(Source::Application(app)) => println!(
-                "{name}: application {} | {} -> {} -> {} | {} scenarios",
-                app.name(), app.task().name(), app.guard().name, app.guard().operation, app.scenario_count()
-            ),
+            Ok(Source::Application(app)) => {
+                let guard = app.guard();
+                let route = if let Some(handoff) = app.handoff() {
+                    format!("{} -> {} -> {} -> {} on {}", app.task().name(), handoff.function,
+                        guard.name, guard.operation, guard.destination)
+                } else {
+                    format!("{} -> {} -> {}", app.task().name(), guard.name, guard.operation)
+                };
+                println!("{name}: application {} | {route} | {} scenarios", app.name(), app.scenario_count());
+            }
             Ok(Source::Task(t)) => println!(
                 "{name}: syntax OK (Stane next task {}, {} calls)", t.name(), t.call_count()
             ),

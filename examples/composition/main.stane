@@ -1,0 +1,48 @@
+stane "next"
+
+application RouteRepair {
+    task AssessRepair from "review.stane"
+    handoff prepare from "prepare.stane"
+    guard CheckInspection from "guard.stane"
+    allow { QueueInspection on inspectionQueue }
+
+    let draft = run AssessRepair(input)
+    let proposal = prepare(draft)
+    let decision = evaluate CheckInspection(proposal)
+    match decision {
+        Apply(permit) => {
+            if not proposal.requested {
+                cancel permit
+                return Cancelled
+            }
+            return perform QueueInspection(proposal) using permit
+        }
+        Hold(reason) => { return Hold(reason) }
+        Reject(reason) => { return Reject(reason) }
+    }
+}
+
+// Each scenario gets its proposal from the same recorded agent conversation.
+scenario "The team approved one inspection" {
+    facts new Facts { open: true, alreadyQueued: false }
+    approved true
+    expect Apply(QueueInspection)
+}
+
+scenario "Wait for the repairs team" {
+    facts new Facts { open: true, alreadyQueued: false }
+    approved false
+    expect Hold(NeedsApproval)
+}
+
+scenario "A closed repair stays closed" {
+    facts new Facts { open: false, alreadyQueued: false }
+    approved true
+    expect Reject(ClosedRepair)
+}
+
+scenario "A visit is already in the queue" {
+    facts new Facts { open: true, alreadyQueued: true }
+    approved true
+    expect Reject(DuplicateVisit)
+}

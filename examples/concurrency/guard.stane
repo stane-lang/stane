@@ -1,0 +1,15 @@
+stane "next"
+
+type Args { complete: Bool, possibleDuplicate: Bool }
+type Facts { open: Bool, queued: Bool }
+enum Reason { Closed, AlreadyQueued, CheckDetails, NeedsApproval }
+
+guard ReviewInvoice(request: Args) {
+    facts register: Facts from InvoiceRegister
+    require open else Reject(Closed)
+    require not queued else Reject(AlreadyQueued)
+    require complete and not possibleDuplicate else Hold(CheckDetails)
+    require approved else Hold(NeedsApproval)
+    permit QueueReview on reviewQueue once expires 60s
+    audit DecisionRecord
+}
