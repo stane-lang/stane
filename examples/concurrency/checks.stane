@@ -1,0 +1,29 @@
+stane "next"
+
+// Both reviewers see the same synthetic note. Neither receives the register.
+type Args { complete: Bool, possibleDuplicate: Bool }
+
+fn propose(checks: List<Bool>) -> Args {
+    return new Args {
+        complete: recover(at(checks, 0), false),
+        possibleDuplicate: recover(at(checks, 1), true)
+    }
+}
+
+agent Completeness(Text) -> Bool
+agent Duplication(Text) -> Bool
+
+task CheckInvoice(note: Text) -> Args {
+    allow { Completeness.ask, Duplication.ask }
+    budget { calls 2 input 128 output 10 }
+    let checks = parallel {
+        ask Completeness<Bool>(note),
+        ask Duplication<Bool>(note)
+    }
+    return propose(checks)
+}
+
+mock CheckInvoice("Invoice 14 for repairs") {
+    Completeness => true,
+    Duplication => false
+}

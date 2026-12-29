@@ -2,7 +2,25 @@
 
 [Overview](../README.md) · [Language reference](SPECIFICATION.md) · [Contribute](../CONTRIBUTING.md)
 
-![Language progress through M34 with M35–M38 proposed](assets/roadmap.svg)
+**M34 is on main.** [Pick up at M35](#m34-handover) · [Proposed milestones](#proposed-milestones) · [First release criteria](#the-first-release)
+
+![Stane preview through M34 and proposed milestones M35–M42](assets/roadmap.svg)
+
+## M34 handover
+
+On 27 December 2026, [M32](https://github.com/stane-lang/stane/pull/8), [M33](https://github.com/stane-lang/stane/pull/9) and [M34](https://github.com/stane-lang/stane/pull/10) landed together on `main`. The [M34 build](https://github.com/stane-lang/stane/actions/runs/52126045213) passed 342 tests and 29 scenarios on each Rust toolchain. [Quote review](../examples/flow/quotes.stane) combines all three features.
+
+From the repository root with Rust 1.89 or newer, run these offline. Expect five passing handoff tests and four invoice scenarios.
+
+```text
+cargo run --quiet --locked --offline -- test examples/flow
+cargo run --quiet --locked --offline -- scenario examples/units/invoice.stane
+```
+
+**First M35 task.** Propose `is_valid_date(Text) -> Bool` for repair bookings and evidence expiry dates. It would check a calendar date in exactly `YYYY-MM-DD` format without reading the clock.
+
+1. Open a design issue, then add a test in [tests/stdlib.rs](../tests/stdlib.rs). Accept `2028-02-29`. Reject `2027-02-29`, empty text and trailing characters.
+2. Implement it in [builtins.rs](../src/program/builtins.rs), add a runnable example and run [the full checks](../CONTRIBUTING.md#run-the-checks).
 
 ## What works today
 
@@ -19,22 +37,24 @@
 
 The language is experimental. The development version is `0.1.0-dev`. Use `stane "next"` for the examples. The earlier `stane "0.1"` contract grammar is a source edition, independent of release tags.
 
-## M35–M38 · Proposed language work
+## Proposed milestones
 
-These are design candidates. Each needs its own review and compatibility tests before it becomes part of the language.
+M35–M42 are a proposed order of work. Each change needs a use case, a review and compatibility tests. The examples below describe how to check the result.
 
-| Milestone | First useful question |
-| --- | --- |
-| M35 · Standard library | Which bounded text, time and validation functions remove the most host code? |
-| M36 · Controlled concurrency | Can independent readers run together while one resource owner controls the write and cancellation? |
-| M37 · Generated tests | Can a developer automatically exercise both sides of a threshold and reduce a failure to a small scenario? |
-| M38 · Packages | Can a team publish and pin reusable code with a reviewable list of requested permissions? |
-
-## Help with the next decision
-
-For M35, show two real validation rules that still require host code. Pick the smallest standard library function that would let you write them in Stane. Include a bad input, an expected result and a limit on the work it can do.
+| Milestone | What to build | How to check it |
+| --- | --- | --- |
+| **M35 · Standard library** | Add bounded text, date, time and validation functions. Pass time in explicitly when a rule needs it. | Use the same date check for bookings and evidence. Reject malformed dates and invalid leap days. |
+| **M36 · Controlled concurrency** | Let independent readers run together under a shared budget. Keep one owner for writes and cancellation. | Run two readers in either order. Block a write while either loan is live and prove cancellation leaves no write behind. |
+| **M37 · Generated tests** | Generate reproducible boundary cases and reduce failures to small Stane scenarios. | Change a spending cap by one penny. Reproduce the failure from a saved seed and rerun the reduced scenario offline. |
+| **M38 · Packages** | Build on local import locks with versioned packages, pinned dependencies and a reviewable list of requested permissions. | Install a pinned package in a clean project. Reject changed contents and flag any new permission before use. |
+| **M39 · Composable applications** | Connect tasks, checked handoffs and guards while preserving the approved route, private fields and single-use permits. | Extend [repair routing](../tests/fixtures/applications/repairs/main.stane). Permit one inspection, reject a changed receiver and block a second use of the permit. |
+| **M40 · Editor support** | Expose compiler diagnostics, completion and go-to-definition through a language server. Keep editor clients separate from the compiler. | Open a multi-file project, jump to an imported function and see the same type error in the editor and CLI. |
+| **M41 · Distribution** | Provide versioned CLI binaries, checksums and installation instructions for supported platforms. | On a clean machine without Rust, verify the download, install the CLI and run the [one-penny test](guides/controls.md). |
+| **M42 · Language stability** | Document compatibility and migration rules for syntax, diagnostics and host interfaces. | Run earlier examples against a candidate build. Explain every intended change and test the migration path. |
 
 ## The first release
+
+An experimental `v0.1.0` can ship before M42. Ask a new contributor to install Stane, write a rule and demonstrate a rejected action without help from a maintainer.
 
 Before tagging `v0.1.0`, verify the build from a clean checkout, check the supported grammar, repeat the published scenarios and have another person review the exact source archive. Record compatibility, known limitations and how users should report a problem. The [review fixture](../tests/fixtures/source.stane) deliberately expects a hold when CI lacks human approval.
 

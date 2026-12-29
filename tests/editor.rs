@@ -164,3 +164,42 @@ fn diagnostics_escape_special_characters_and_retain_the_imported_source_location
     stane::program::lock(&app).unwrap();
     diagnostics(&app).unwrap();
 }
+
+#[test]
+fn unsaved_module_type_error_matches_cli_for_the_same_revision() {
+    let p = Project::new();
+    let app = p.0.join("app.stane");
+    let lib = p.0.join("rules.stane");
+    let entry = "stane \"next\"\nimport rules::{count}\nfn main() -> Int { return count() }";
+    let bad = entry.replace("return count()", "return true");
+    fs::write(&app, entry).unwrap();
+    fs::write(&lib, "stane \"next\"\nmodule rules\npub fn count() -> Int { return 1 }").unwrap();
+    let lock = stane::program::lock(&app).unwrap();
+    let before = fs::read(&lock).unwrap();
+    let error = stane::editor::buffer_diagnostics(&app, bad.as_bytes()).unwrap_err();
+    assert_eq!(fs::read_to_string(&app).unwrap(), entry);
+    assert_eq!(fs::read(&lock).unwrap(), before);
+    fs::write(&app, bad).unwrap();
+    let output = p.cli(&["diagnostics", app.to_str().unwrap()]);
+    assert!(!output.status.success());
+    assert_eq!(String::from_utf8(output.stdout).unwrap().trim(), error);
+    assert!(error.contains("\"code\":\"ST120\""));
+}
+
+#[test]
+fn navigation_filters_private_and_unimported_names_even_while_typing() {
+    let p = Project::new();
+    let app = p.0.join("app.stane");
+    let lib = p.0.join("rules.stane");
+    let entry = "stane \"next\"\nimport rules::{count}\nfn main() -> Int { return count() }";
+    let source = "stane \"next\"\nmodule rules\nfn hidden() -> Int { return 1 }\npub fn other() -> Int { return hidden() }\npub fn count() -> Int { return other() }";
+    fs::write(&app, entry).unwrap();
+    fs::write(&lib, source).unwrap();
+    stane::program::lock(&app).unwrap();
+    let partial = entry.replace("return count()", "return co");
+    let names = |s: &str| stane::editor::symbols(&app, s.as_bytes()).into_iter()
+        .map(|symbol| symbol.name).collect::<Vec<_>>();
+    assert_eq!(names(&partial), ["count", "main"]);
+    fs::write(&lib, format!("{source}\n// changed")).unwrap();
+    assert_eq!(names(entry), ["main"]);
+}

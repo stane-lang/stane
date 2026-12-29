@@ -76,6 +76,8 @@ For a second experiment, replace `QueueInspection(proposal)` with `QueueInspecti
 
 ## 5. Build your own
 
+If the agents return notes the queue should never see, [add a checked handoff](composition.md). The example also checks where the queue is allowed to be.
+
 Start with a single operation. Write down which fields an agent can recommend, which facts the organisation supplies and what the reviewer approves. Write a scenario for each outcome before introducing a model. Include a refusal that should still hold even if a person approved the request.
 
 Compare the [invoice application](../../tests/fixtures/applications/invoices/main.stane) with the repair example. Then use [guard diagnostics and coverage](guard-diagnostics.md) to find missing expectations in your guard.

@@ -1,4 +1,6 @@
-//! Side-effect-free editor operations. Only diagnostics may read dependencies.
+//! Side-effect-free editor operations. Diagnostics and symbols may read dependencies.
+mod symbols;
+pub use symbols::{identifier, symbols, Symbol};
 use crate::lexer::{Kind, Token};
 use crate::{check_source, program, source_tokens, MAX_SOURCE_BYTES};
 use std::fmt::Write;
@@ -70,21 +72,49 @@ pub fn diagnostics(path: &Path) -> Result<(), String> {
     };
     read().and_then(|f| f.take(MAX_SOURCE_BYTES as u64 + 1).read_to_end(&mut bytes))
         .map_err(|e| issue(&name, 1, 1, "ST100", &e.to_string()))?;
-    if crate::application::is_entry(&bytes) {
-        return crate::application::load(path).map(|_| ()).map_err(|e| module_issue(&name, &e));
+    buffer_diagnostics(path, &bytes)
+}
+
+/// Check a replacement entry in memory. Keep the CLI diagnostic format and
+/// read dependencies and locks through the same compiler loaders.
+pub fn buffer_diagnostics(path: &Path, bytes: &[u8]) -> Result<(), String> {
+    let name = path.to_string_lossy();
+    if crate::application::is_entry(bytes) {
+        return crate::application::load_buffer(path, bytes).map(|_| ()).map_err(|e| module_issue(&name, &e));
     }
-    if crate::tasks::is_task(&bytes) {
-        return crate::tasks::load(path).map(|_| ()).map_err(|e| module_issue(&name, &e));
+    if crate::tasks::is_task(bytes) {
+        return crate::tasks::load_buffer(path, bytes).map(|_| ()).map_err(|e| module_issue(&name, &e));
     }
-    match check_source(&bytes) {
+    match check_source(bytes) {
         Ok(_) => Ok(()),
         Err(d) if d.code == "ST140" =>
-            program::load(path).map(|_| ()).map_err(|e| module_issue(&name, &e)),
+            program::load_buffer(path, bytes).map(|_| ()).map_err(|e| module_issue(&name, &e)),
         Err(d) => {
-            let (line, col) = d.line_column(&bytes);
+            let (line, col) = d.line_column(bytes);
             Err(issue(&name, line, col, d.code, &d.message))
         }
     }
+}
+
+/// Check a library in the context of a saved, locked application already
+/// open in the editor. A library need not have a separate entry lock.
+/// Only the active buffer is overlaid. Never discover other entries on disk.
+pub fn project_diagnostics(
+    path: &Path, text: &str, entries: impl Iterator<Item = std::path::PathBuf>,
+) -> Result<(), String> {
+    let library = source_tokens(text.as_bytes(), true)
+        .is_ok_and(|ts| ts.get(2).is_some_and(|t| t.text == "module"));
+    if library {
+        for entry in entries.take(32) {
+            if entry == path { continue; }
+            if program::load(&entry).is_ok_and(|p| p.source_files().skip(1).any(|f| f == path)) {
+                let buffers = std::collections::BTreeMap::from([(path.to_owned(), text.to_owned())]);
+                return program::preview_buffers(&entry, &buffers)
+                    .map(|_| ()).map_err(|e| module_issue(&path.to_string_lossy(), &e));
+            }
+        }
+    }
+    buffer_diagnostics(path, text.as_bytes())
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]

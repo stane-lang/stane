@@ -152,7 +152,10 @@ taskMatch   = "match" ID "{" taskArm { taskArm } "}" ;
 taskArm     = pattern "=>" "{" taskBlock "}" [ "," ] ;
 binding     = "agent" ID "(" ty ")" "->" ty ;
 permission  = ID "." ( "ask" | "delegate" ) ;
-request     = "let" ID "=" ( inquiry | delegation ) [ "assert" apply ] ;
+request     = "let" ID "=" ( inquiry | delegation | parallel ) [ "assert" apply ] ;
+parallel    = "parallel" "{" inquiry "," inquiry "}" ;
+(* Distinct agents receive the same latest value. Both replies have type T.
+   The result is List<T> in source order, irrespective of completion order. *)
 inquiry     = "ask" ID "<" ty ">" "(" ID ")" ;
 delegation  = "delegate" ID "<" ty ">" "(" ( ID | apply ) ")" ;
 (* Each child belongs to exactly one later caller. The optional pure unary
@@ -165,11 +168,16 @@ reply       = ID "=>" item ;
 (* The root entry links sibling files. Names, action and proposal type must
    agree with the checked components. Repeated ID references are bindings. *)
 linkedApp   = "application" ID "{"
-              "task" ID "from" STR "guard" ID "from" STR
-              "allow" "{" ID "}"
-              "let" ID "=" "run" ID "(" "input" ")"
+              "task" ID "from" STR ( directLink | checkedLink )
               "let" ID "=" "evaluate" ID "(" ID ")"
               "match" ID "{" appArm appArm appArm "}" "}" { appCase } ;
+directLink  = "guard" ID "from" STR "allow" "{" ID "}" runTask ;
+(* A checked handoff binds task to guard. Pin the guard's destination after
+   on. Only the public result of the handoff may be evaluated or performed. *)
+checkedLink = "handoff" ID "from" STR "guard" ID "from" STR
+              "allow" "{" ID "on" ID "}" runTask
+              "let" ID "=" ID "(" ID ")" ;
+runTask     = "let" ID "=" "run" ID "(" "input" ")" ;
 (* One of each. Hold and Reject return their bound reason unchanged. *)
 appArm      = ( "Apply" "(" ID ")" "=>" "{" usePermit "}"
               | "Hold" "(" ID ")" "=>" "{" "return" "Hold" "(" ID ")" "}"

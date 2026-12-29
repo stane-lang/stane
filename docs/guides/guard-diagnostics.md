@@ -1,6 +1,6 @@
 # Find a missing guard scenario
 
-[Learning path](README.md) · [Write a guard](controls.md) · Compare evaluations
+[Learning path](README.md) · [Write a guard](controls.md) · [Generate boundary tests](generated-tests.md)
 
 An invoice test can pass while a missing approval still goes untested. With the [CLI installed](README.md#install-the-cli), start in the repository root and check the [invoice application](../../examples/controls/invoice.stane).
 

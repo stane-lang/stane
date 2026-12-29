@@ -132,6 +132,10 @@ fn paths(body: &Body, agents: &[String], mut starts: BTreeSet<usize>) -> BTreeSe
             Action::Ask(call) => starts.into_iter()
                 .filter(|&i| agents.get(i) == Some(&call.agent))
                 .map(|i| i + 1).collect(),
+            Action::Parallel(pair) => starts.into_iter()
+                .filter(|&i| agents.get(i) == Some(&pair[0].agent)
+                    && agents.get(i + 1) == Some(&pair[1].agent))
+                .map(|i| i + 2).collect(),
             Action::Delegate { child, .. } => paths(&child.body, agents, starts),
         };
     }
@@ -180,6 +184,28 @@ struct Context<'a> {
 }
 
 impl Context<'_> {
+    fn inquiry(&mut self, c: &mut Cursor<'_>, previous: &str, ty: &Type) -> Check<Ask> {
+        c.expect("ask")?;
+        let at = c.cur();
+        let agent = c.name()?;
+        if !self.allowed.contains(&agent) {
+            return Err(error(at, "ST130", "missing permission for this recipient"));
+        }
+        self.used.insert(agent.clone());
+        c.expect("<")?;
+        let reply = c.ty(self.p)?;
+        c.expect(">")?;
+        c.expect("(")?;
+        c.expect(previous)?;
+        c.expect(")")?;
+        let (argument, result) = self.declared.get(&agent)
+            .ok_or_else(|| error(at, "ST130", "undeclared agent"))?;
+        if argument != ty || result != &reply {
+            return Err(error(at, "ST120", "call does not match the declared agent signature"));
+        }
+        Ok(Ask { agent, input: ty.clone(), reply })
+    }
+
     // Each fork gets its own scope and the remaining budget. The permission
     // set and single-use child declarations are shared across the plan.
     fn body(
@@ -193,21 +219,33 @@ impl Context<'_> {
             let at = c.cur();
             let next = unique(c, &mut names)?;
             c.expect("=")?;
-            let delegate = c.take("delegate");
-            if !delegate {
-                c.expect("ask")?;
-            }
-            let target = c.cur();
-            let recipient = c.name()?;
-            if !self.allowed.contains(&recipient) {
-                return Err(error(target, "ST130", "missing permission for this recipient"));
-            }
-            self.used.insert(recipient.clone());
-            c.expect("<")?;
-            let reply = c.ty(p)?;
-            c.expect(">")?;
-            c.expect("(")?;
-            let (action, cost) = if delegate {
+            let (action, cost, reply) = if c.take("parallel") {
+                c.expect("{")?;
+                let first = self.inquiry(c, &previous, &ty)?;
+                c.expect(",")?;
+                let second = self.inquiry(c, &previous, &ty)?;
+                c.expect("}")?;
+                if first.agent == second.agent {
+                    return Err(error(at, "ST130", "parallel readers must be distinct"));
+                }
+                if first.reply != second.reply {
+                    return Err(error(at, "ST120", "parallel readers must return the same type"));
+                }
+                max_calls += 2;
+                let list = Type::List(std::sync::Arc::new(first.reply.clone()));
+                p.check_shape(&list, at)?;
+                (Action::Parallel(Box::new([first, second])), 2, list)
+            } else if c.take("delegate") {
+                let target = c.cur();
+                let recipient = c.name()?;
+                if !self.allowed.contains(&recipient) {
+                    return Err(error(target, "ST130", "missing permission for this recipient"));
+                }
+                self.used.insert(recipient.clone());
+                c.expect("<")?;
+                let reply = c.ty(p)?;
+                c.expect(">")?;
+                c.expect("(")?;
                 let child = self.children.remove(&recipient)
                     .ok_or_else(|| error(target, "ST130", "expected an unused earlier child"))?;
                 if child.output != reply {
@@ -222,25 +260,20 @@ impl Context<'_> {
                     c.expect(&previous)?;
                     None
                 };
+                c.expect(")")?;
                 let grant = child.budget;
                 budget.input = budget.input.checked_sub(grant.input)
                     .ok_or_else(|| error(target, "ST130", "child input allowance exceeds its parent"))?;
                 budget.output = budget.output.checked_sub(grant.output)
                     .ok_or_else(|| error(target, "ST130", "child output allowance exceeds its parent"))?;
                 max_calls += child.body.max_calls;
-                (Action::Delegate { child: Box::new(child), project }, grant.calls)
+                (Action::Delegate { child: Box::new(child), project }, grant.calls, reply)
             } else {
-                let (argument, result) = self.declared.get(&recipient)
-                    .ok_or_else(|| error(target, "ST130", "undeclared agent"))?;
-                if argument != &ty || result != &reply {
-                    return Err(error(target, "ST120", "call does not match the declared agent signature"));
-                }
-                c.expect(&previous)?;
-                let ask = Ask { agent: recipient, input: ty, reply: reply.clone() };
+                let ask = self.inquiry(c, &previous, &ty)?;
+                let reply = ask.reply.clone();
                 max_calls += 1;
-                (Action::Ask(ask), 1)
+                (Action::Ask(ask), 1, reply)
             };
-            c.expect(")")?;
             budget.calls = budget.calls.checked_sub(cost)
                 .ok_or_else(|| error(at, "ST130", "task exceeds its declared call budget"))?;
             let guard = if c.take("assert") {

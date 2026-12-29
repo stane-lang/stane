@@ -1,0 +1,38 @@
+stane "next"
+
+application ReviewQueue {
+    task CheckInvoice from "checks.stane"
+    guard ReviewInvoice from "guard.stane"
+    allow { QueueReview }
+    let proposal = run CheckInvoice(input)
+    let decision = evaluate ReviewInvoice(proposal)
+    match decision {
+        Apply(permit) => { return perform QueueReview(proposal) using permit }
+        Hold(reason) => { return Hold(reason) }
+        Reject(reason) => { return Reject(reason) }
+    }
+}
+
+scenario "Both reports support one approved review" {
+    facts new Facts { open: true, queued: false }
+    approved true
+    expect Apply(QueueReview)
+}
+
+scenario "The register overrides the agents" {
+    facts new Facts { open: true, queued: true }
+    approved true
+    expect Reject(AlreadyQueued)
+}
+
+scenario "Two favourable replies cannot approve a request" {
+    facts new Facts { open: true, queued: false }
+    approved false
+    expect Hold(NeedsApproval)
+}
+
+scenario "An approved review cannot reopen an invoice" {
+    facts new Facts { open: false, queued: false }
+    approved true
+    expect Reject(Closed)
+}

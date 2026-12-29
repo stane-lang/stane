@@ -10,10 +10,19 @@ pub(super) struct Plan {
     pub(super) name: String,
     pub(super) task: String,
     pub(super) task_file: String,
+    pub(super) handoff: Option<HandoffBinding>,
     pub(super) guard: String,
     pub(super) guard_file: String,
     pub(super) operation: String,
     apply: Disposition,
+}
+
+#[derive(Debug)]
+pub(super) struct HandoffBinding {
+    pub(super) function: String,
+    pub(super) file: String,
+    pub(super) destination: String,
+    pub(super) at: usize,
 }
 
 #[derive(Debug)]
@@ -206,6 +215,11 @@ pub(super) fn parse(source: &[u8]) -> Check<Plan> {
     c.expect("task")?;
     let task = c.name()?;
     let task_file = file(&mut c)?;
+    let link = if c.take("handoff") {
+        let at = c.cur().start;
+        let function = binding(&mut c, &[&task, "input"])?;
+        Some((function, file(&mut c)?, at))
+    } else { None };
     c.expect("guard")?;
     let guard = c.name()?;
     let guard_file = file(&mut c)?;
@@ -216,11 +230,27 @@ pub(super) fn parse(source: &[u8]) -> Check<Plan> {
         return Err(error(c.cur(), "ST403", "allow exactly the protected operation"));
     }
     let operation = c.name()?;
+    let handoff = if let Some((function, file, at)) = link {
+        if file.eq_ignore_ascii_case(&task_file) || file.eq_ignore_ascii_case(&guard_file) {
+            return Err(error(c.cur(), "ST406", "bind a separate handoff file"));
+        }
+        if function == guard || function == operation {
+            return Err(error(c.cur(), "ST110", "use a distinct handoff function"));
+        }
+        if !c.take("on") {
+            return Err(error(c.cur(), "ST342", "pin the protected destination with on"));
+        }
+        Some(HandoffBinding { function, file, destination: c.name()?, at })
+    } else { None };
     if !c.take("}") {
         return Err(error(c.cur(), "ST403", "allow exactly one operation"));
     }
     c.expect("let")?;
-    let proposal = binding(&mut c, &[&task, &guard, &operation])?;
+    let mut names = vec![task.as_str(), guard.as_str(), operation.as_str()];
+    if let Some(route) = &handoff {
+        names.extend(["input", &route.function]);
+    }
+    let result = binding(&mut c, &names)?;
     c.expect("=")?;
     c.expect("run")?;
     if !c.take(&task) {
@@ -230,13 +260,27 @@ pub(super) fn parse(source: &[u8]) -> Check<Plan> {
     c.expect("input")?;
     c.expect(")")?;
     immutable(&c)?;
+    names.push(&result);
+    let prepared;
+    let proposal = if let Some(route) = &handoff {
+        c.expect("let")?;
+        prepared = binding(&mut c, &names)?;
+        c.expect("=")?;
+        if !c.take(&route.function) {
+            return Err(error(c.cur(), "ST342", "apply the bound handoff before the guard"));
+        }
+        argument(&mut c, &result)?;
+        immutable(&c)?;
+        names.push(&prepared);
+        &prepared
+    } else { &result };
     c.expect("let")?;
-    let decision = binding(&mut c, &[&task, &guard, &operation, &proposal])?;
+    let decision = binding(&mut c, &names)?;
     c.expect("=")?;
     if !c.take("evaluate") || !c.take(&guard) {
         return Err(error(c.cur(), "ST403", "only the bound guard supplies a decision"));
     }
-    argument(&mut c, &proposal)?;
+    argument(&mut c, proposal)?;
     immutable(&c)?;
     if !c.take("match") || !c.take(&decision) {
         return Err(error(c.cur(), "ST404", "match this guard decision exhaustively"));
@@ -256,13 +300,13 @@ pub(super) fn parse(source: &[u8]) -> Check<Plan> {
         }
         c.expect(outcome)?;
         c.expect("(")?;
-        let payload = binding(&mut c, &[&proposal, &decision, &operation])?;
+        let payload = binding(&mut c, &[proposal, &decision, &operation])?;
         c.expect(")")?;
         c.expect("=>")?;
         c.expect("{")?;
         if outcome == "Apply" {
             let mut grant = Grant {
-                operation: &operation, proposal: &proposal, decision: &decision,
+                operation: &operation, proposal, decision: &decision,
                 permit: &payload, used: false,
             };
             apply = Some(grant.path(&mut c, 0)?);
@@ -280,7 +324,7 @@ pub(super) fn parse(source: &[u8]) -> Check<Plan> {
     if !c.end() {
         return Err(error(c.cur(), "ST101", "unexpected source after application"));
     }
-    Ok(Plan { name, task, task_file, guard, guard_file, operation, apply })
+    Ok(Plan { name, task, task_file, handoff, guard, guard_file, operation, apply })
 }
 
 fn forward(c: &mut Cursor<'_>, outcome: Token<'_>, payload: &str) -> Check<()> {
@@ -317,6 +361,31 @@ application ReviewEquipment {
         let d = parse(source.as_bytes()).unwrap_err();
         assert_eq!(d.code, code, "{d:?}\n{source}");
         assert!(d.start <= d.end && d.end <= source.len());
+    }
+
+    #[test]
+    fn checked_handoff_takes_the_draft_and_only_its_output_can_be_guarded() {
+        let app = APP
+            .replace("guard VerifyQuote", "handoff prepare from \"project.stane\" guard VerifyQuote")
+            .replace("QueueReview }", "QueueReview on queue }")
+            .replace("quote = run ReadQuote(input)", "draft = run ReadQuote(input) let quote = prepare(draft)");
+        let link = parse(app.as_bytes()).unwrap().handoff.unwrap();
+        assert_eq!((link.function.as_str(), link.destination.as_str()), ("prepare", "queue"));
+        for (old, new, code) in [
+            ("on queue", "", "ST342"),
+            ("project.stane", "QUOTES.stane", "ST406"),
+            ("project.stane", "review.stane", "ST406"),
+            ("prepare(draft)", "other(draft)", "ST342"),
+            ("prepare(draft)", "prepare(input)", "ST402"),
+            ("prepare(draft)", "prepare(draft.amount)", "ST402"),
+            ("let quote = prepare(draft)", "", "ST342"),
+            ("let quote", "let draft", "ST110"),
+            ("VerifyQuote(quote)", "VerifyQuote(draft)", "ST402"),
+            ("QueueReview(quote)", "QueueReview(draft)", "ST402"),
+            (WRITE, "if draft.ready { cancel permit return Cancelled } return perform QueueReview(quote) using permit", "ST402"),
+        ] {
+            invalid(&app.replace(old, new), code);
+        }
     }
 
     #[test]
