@@ -1,6 +1,6 @@
 # Share a rule between applications
 
-[Learning path](README.md) · [Previous lesson on types](types.md) · Notice apps
+[Learning path](README.md) · [Previous lesson on types](types.md) · [Pin and install a package](packages.md)
 
 An editor approves “Open at 9”. An agent changes the message to “Open at 8”. You want the same check to catch that edit whether the notice goes out now or later. In this lesson you will run both apps, see where the shared check lives and change a library safely.
 
