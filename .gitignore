@@ -1,4 +1,5 @@
 /target/
+/tools/stane-analyzer/target/
 /stane-demo*/
 /.stane-local/
 .env

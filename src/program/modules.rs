@@ -37,6 +37,16 @@ impl Program {
     pub fn source_files(&self) -> impl Iterator<Item = &Path> {
         self.sources.0.iter().map(|(file, _)| file.as_path())
     }
+
+    // Editor navigation must use the exact bytes that passed the lock check.
+    pub(crate) fn dependency_tokens(&self) -> impl Iterator<Item = (String, &Path, &[u8], Vec<Token<'_>>)> {
+        self.sources.0.iter().skip(1).filter_map(|(file, bytes)| {
+            let tokens = source_tokens(bytes, true).ok()?;
+            // All dependencies begin with stane "next" module <name>.
+            let name = module_name(&mut Cursor(tokens.get(3..)?), false).ok()?;
+            Some((name, file.as_path(), bytes.as_ref(), tokens))
+        })
+    }
 }
 
 pub(super) fn regular(path: &Path, limit: usize) -> Result<Vec<u8>, String> {

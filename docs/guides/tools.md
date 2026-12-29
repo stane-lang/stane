@@ -16,7 +16,7 @@ Try `target/debug/stane inspect examples/controls/invoice.stane`. Look for the l
 
 For an adapter that needs [sensitive field labels](guards.md), use `target/debug/stane inspect --sensitive examples/guards/screen.stane`. Its machine-readable output lists marked fields and their handling. For a [checked handoff](flow.md), `handling` is `handoff` and ordinary inspection shows the declared route. Full inspection also reveals the purpose and bounds of a one-time check. Keep that report private.
 
-For live feedback, connect the Rust language server. Use [lint and coverage](guard-diagnostics.md) to distinguish a missing expectation from a failing scenario.
+For live feedback, [connect the Stane language server](editor.md) and follow an imported function to its definition. Use [lint and coverage](guard-diagnostics.md) to distinguish a missing expectation from a failing scenario.
 
 When several entries might reach the same operation, check for overlapping actions. The audit verifies the selected sources and locks without running them. Open the desktop viewer to compare the expected and observed decisions for each scenario.
 
