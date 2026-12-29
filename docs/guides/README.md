@@ -33,3 +33,11 @@ All examples run with invented data. Server adapters, the desktop viewer and liv
 If a previously working program stops after an upgrade, [compare the old and new decisions](upgrading.md) before changing a rule or its lock.
 
 Read the diagnostic code, file and position first. Check the input type and the first failing requirement. A missing or changed import lock needs explicit review before you update it. See [guard diagnostics](guard-diagnostics.md) and [the CLI tools](tools.md).
+
+## Glossary
+
+- **Scenario** — a runnable Stane program that sets up a situation and its decisions.
+- **Guard** — a requirement that must hold before a decision or step can proceed.
+- **Agent** — a participant in a scenario that makes decisions and performs tasks.
+- **Borrow** — using a value or resource temporarily without taking ownership of it.
+- **Receipt** — a record showing what a run decided or produced, kept for later review.
