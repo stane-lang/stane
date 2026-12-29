@@ -1,0 +1,11 @@
+stane "next"
+
+type Draft { requested: Bool, sensitive note: Text }
+type Args { requested: Bool }
+
+// Only the flag can cross into the guard and the inspection queue.
+fn prepare(draft: Draft) -> Args {
+    return new Args { requested: draft.requested }
+}
+
+handoff prepare from AssessRepair to CheckInspection

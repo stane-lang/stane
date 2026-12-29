@@ -1,0 +1,23 @@
+stane "next"
+
+// Only synthetic data. Both adapters are inside the team's private boundary.
+type Finding { fault: Text }
+type Draft { requested: Bool, note: Text }
+
+fn finish(draft: Draft) -> Draft { return draft }
+
+agent Reader(Text) -> Finding
+agent Checker(Finding) -> Draft
+
+task AssessRepair(note: Text) -> Draft {
+    allow { Reader.ask, Checker.ask }
+    budget { calls 2 input 512 output 512 }
+    let finding = ask Reader<Finding>(note)
+    let draft = ask Checker<Draft>(finding)
+    return finish(draft)
+}
+
+mock AssessRepair("The kitchen cupboard door has come loose") {
+    Reader => new Finding { fault: "loose hinge" },
+    Checker => new Draft { requested: true, note: "Fictional access note" }
+}
