@@ -815,6 +815,10 @@ Application fixtures define observable examples. A conforming runner must compar
 
 ## 16. Compatibility and open decisions
 
+The [preview compatibility policy](COMPATIBILITY.md) defines the tested source, diagnostic and host contracts. The [upgrade exercise](guides/upgrading.md) shows how to change a helper name while preserving the register, decision, reason and permitted destination. A source edition, compiler build and approved deployment revision identify different things.
+
+### Migrating a contract
+
 | Earlier contract draft | Preview |
 | --- | --- |
 | `stane "0.1"` with mandatory agents and a task | `stane "next"` can start with a pure function. |
@@ -824,6 +828,8 @@ Application fixtures define observable examples. A conforming runner must compar
 | Special-purpose `publish` | A typed, independently bound operation such as `SaveReport`. The adapter enforces create-only semantics. |
 | Static identity between published and returned binding | No general equality rule for arbitrary tools. The explicit value, approval and adapter determine what is sent. A dedicated publication constraint would need a separate proposal. |
 
-No automatic translation is safe for all legacy contracts. Keep the earlier edition readable, select the parser by header and require review when migrating authority or budget scope. Unknown editions must fail explicitly. The implemented prototype may reject new syntax before reaching its edition check.
+The executable checker recognises the declaration profile and validates its header. A well-formed legacy contract is syntax-checked only. Both CLI commands `check` and `syntax` enforce the edition. The lower-level Rust `parse_syntax` may recognise a legacy contract without enforcing its version. Use `check_source` for edition validation. A well-formed source with an unsupported edition fails with `ST102`. Lexing or grammar errors can surface first.
+
+Keep the original contract for review. Port preconditions, budgets, postconditions and denied effects individually. If a typed task cannot express a limit, the trusted host must enforce it before deployment. A header change alone cannot authorise execution.
 
 Future proposals must settle general package distribution, unattended service policies, structured recovery, streaming, non-local inference bindings and portable verification evidence. None may be inferred from the current grammar. Language additions require a motivating program, static rules, dynamic rules, a negative test and a migration note.

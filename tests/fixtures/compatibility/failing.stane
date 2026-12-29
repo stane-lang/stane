@@ -1,0 +1,2 @@
+stane "next"
+test "deliberate mismatch" { assert 1 is 2 }

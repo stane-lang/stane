@@ -59,3 +59,7 @@ An experimental `v0.1.0` can ship before M42. Ask a new contributor to install S
 Before tagging `v0.1.0`, verify the build from a clean checkout, check the supported grammar, repeat the published scenarios and have another person review the exact source archive. Record compatibility, known limitations and how users should report a problem. The [review fixture](../tests/fixtures/source.stane) deliberately expects a hold when CI lacks human approval.
 
 Live Copilot Studio and paired Ollama trials remain separate integration work. The compiler tests use synthetic data and recorded replies. They give no assurance about a live service or a model's accuracy.
+
+### M42 · Language stability
+
+The [compatibility suite](COMPATIBILITY.md) replays the M34 examples with the candidate compiler, checks a Rust host and exercises a [booking rule migration](guides/upgrading.md). For each candidate, document new incompatibilities and test the upgrade and rollback before approving a release.

@@ -36,6 +36,29 @@ impl Drop for Project {
 }
 
 #[test]
+fn unlocated_application_errors_keep_the_checker_code_in_json() {
+    let project = Project::new();
+    let entry = include_str!("fixtures/applications/repairs/main.stane");
+    let task = include_str!("fixtures/applications/repairs/review.stane");
+    fs::write(project.0.join("guard.stane"), include_bytes!("fixtures/applications/repairs/guard.stane")).unwrap();
+    for (main, review, code) in [
+        (entry.replace("CheckInspection", "OtherGuard"), task.to_owned(), "ST406"),
+        (entry.to_owned(), task.replace("requested", "proposed"), "ST120"),
+    ] {
+        fs::write(project.0.join("main.stane"), main).unwrap();
+        fs::write(project.0.join("review.stane"), review).unwrap();
+        let check = project.cli(&["check", "main.stane"]);
+        let json = project.cli(&["diagnostics", "main.stane"]);
+        assert_eq!(check.status.code(), Some(2));
+        assert_eq!(json.status.code(), Some(2));
+        let error = String::from_utf8(check.stderr).unwrap();
+        let message = error.trim_end().strip_prefix(&format!("{code} ")).unwrap();
+        assert_eq!(String::from_utf8(json.stdout).unwrap().trim_end(),
+            format!(r#"{{"path":"main.stane","line":1,"column":1,"code":"{code}","message":"{message}"}}"#));
+    }
+}
+
+#[test]
 fn format_preserves_strings_comments_and_the_division_operator() {
     let messy = r#"  stane "next" // } ]]
  fn label(x: Int)->Text{

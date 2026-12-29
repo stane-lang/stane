@@ -1,0 +1,2 @@
+stane "next"
+fn trim(raw: Text) -> Text { return raw }

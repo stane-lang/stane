@@ -28,4 +28,6 @@ All examples run with invented data. Server adapters, the desktop viewer and liv
 
 ## When a run stops
 
+If a previously working program stops after an upgrade, [compare the old and new decisions](upgrading.md) before changing a rule or its lock.
+
 Read the diagnostic code, file and position first. Check the input type and the first failing requirement. A missing or changed import lock needs explicit review before you update it. See [guard diagnostics](guard-diagnostics.md) and [the CLI tools](tools.md).
